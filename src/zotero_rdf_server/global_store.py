@@ -248,32 +248,48 @@ def refresh_store(force_reload:bool = False, remove_store:bool=True, lib_names:l
                         else:
                             logger.warning(f"Unknown load_mode '{lib.load_mode}' for '{lib.name}' — skipping.")
 
-                        notes_parser = (lib.plugin or {}).get("notes_parser", {})
-                        if notes_parser:
+                        parser_cfgs = (lib.plugin or {}).get("notes_parser") or []
+                        if isinstance(parser_cfgs, dict):
+                            parser_cfgs = [parser_cfgs]
+                        elif not isinstance(parser_cfgs, list):
+                            raise TypeError("notes_parser must be a dictionary or a list of dictionaries")
 
-                            if notes_parser.get("auto") is True:
-                                try:
-                                    ensure_store(store)
-                                    time.sleep(2)
-                                    logger.info("Start Parser Plugin")
-                                    # TODO read predicate/query, and tag filter from YAML?
-                                    
-                                    try:
-                                        from .plugins.parser.parse_note import parse_all_notes
-                                        parse_all_notes(lib, store, delete=False) # no deleting for multiple libraries using the same graph
-                                    except ImportError:
-                                        logger.exception("parse_all_notes import failed!")                                
-                                except Exception as e:
-                                    logger.error(f"Error parsing notes: {e}")
+                        valid_parser_cfgs = []
+                        for parser_cfg in parser_cfgs:
+                            if isinstance(parser_cfg, dict):
+                                valid_parser_cfgs.append(parser_cfg)
+                            else:
+                                logger.warning(f"Invalid notes_parser entry for {lib.name}: {parser_cfg!r}")
 
-                            if notes_parser.get("qlever_text_index"):
-                                from .plugins.parser.qlever_helpers import create_qlever_text_index
-                                create_qlever_text_index(lib, store)
-                        else:
+                        if not valid_parser_cfgs:
                             logger.info(f"No notes parsing for {lib.name}")
 
-                        run_update_queries(lib,store)
-                        index_citation_sources(lib,store)
+                        if any(cfg.get("auto") is True for cfg in valid_parser_cfgs):
+                            try:
+                                from .plugins.parser.parse_note import parse_all_notes
+
+                                ensure_store(store)
+                                time.sleep(2)
+                                logger.info(f"Start Parser Plugin for {lib.name}")
+                                parse_all_notes(lib, store, delete=False, auto_only=True)
+                            except Exception:
+                                logger.exception(f"Error parsing notes for {lib.name}")
+
+                        for parser_cfg in valid_parser_cfgs:
+                            if not parser_cfg.get("qlever_text_index"):
+                                continue
+                            try:
+                                from copy import copy
+                                from .plugins.parser.qlever_helpers import create_qlever_text_index
+
+                                index_lib = copy(lib)
+                                index_lib.plugin = {**(lib.plugin or {}), "notes_parser": parser_cfg}
+                                create_qlever_text_index(index_lib, store)
+                            except Exception:
+                                logger.exception(f"Error creating QLever text index for {lib.name}")
+
+                        run_update_queries(lib, store)
+                        index_citation_sources(lib, store)
 
                     logger.info(f"Zotero data refreshed successfully. {len(store)} triples, graphs: {list(store.named_graphs())}")
                     ensure_store(store)

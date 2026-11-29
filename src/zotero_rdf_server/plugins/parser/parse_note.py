@@ -52,18 +52,33 @@ class ParseNotePlugin:
         )
         logger.debug("Parsing completed.")
         return result
-
-def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode = NamedNode(f"{ZOT_NS}note"), query_str: str = None, delete:bool = False, push:bool=True):
+def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode = NamedNode(f"{ZOT_NS}note"), query_str: str = None, delete:bool = False, push:bool=True, *, auto_only: bool = False):
     # from zotero_rdf_server.plugins.parser.parse_note import ParseNotePlugin
-    parser_cfgs = lib.plugin.get("notes_parser") or []
+    parser_cfgs = (lib.plugin or {}).get("notes_parser") or []
     GRAPH_URI = safeNamedNode(lib.base_uri) # Source graph of notes
     KB_GRAPH = safeNamedNode(lib.knowledge_base_graph) # graph to link SEMANTIC_HTML_GRAPH entites to
     MAP_GRAPH = safeNamedNode(lib.mapping_base_graph)
     count = 0
-    parser_cfgs = [parser_cfgs] if isinstance(parser_cfgs,dict) else parser_cfgs
+    default_note_predicate = note_predicate
+    default_query_str = query_str
+    deleted_graphs = set()
+    if isinstance(parser_cfgs, dict):
+        parser_cfgs = [parser_cfgs]
+    elif not isinstance(parser_cfgs, list):
+        raise TypeError("notes_parser must be a dictionary or a list of dictionaries")
     if len(parser_cfgs)>1:
         logger.warning(f"Running {len(parser_cfgs)} Notes Parser configurations for library {lib.base_uri}")
-    for parser_cfg in parser_cfgs: # allow multiple runs per library    
+    for parser_cfg in parser_cfgs: # allow multiple runs per library
+        if not isinstance(parser_cfg, dict):
+            logger.warning(f"Invalid notes_parser entry: {parser_cfg!r} — skipping.")
+            continue
+        if auto_only and parser_cfg.get("auto") is not True:
+            continue
+
+        # Each configuration starts with the original caller defaults.
+        note_predicate = default_note_predicate
+        query_str = default_query_str
+        run_count = 0
         SEMANTIC_HTML_GRAPH = safeNamedNode(parser_cfg.get("to_graph", parser_cfg.get("base_uri", lib.base_uri))) # graph to store RDF parsed from notes
         
         mapping = load_dict_like(
@@ -665,8 +680,8 @@ def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode
             PREFIX zot: <{ZOT_NS}>
             SELECT DISTINCT ?s ?p ?o
             WHERE {{
-            GRAPH <{GRAPH_URI.value}> {{ ?s zot:note ?o . BIND({str(predicate) if predicate else "zot:note"} AS ?p) ?s zot:tags ?t . }}
-            GRAPH <{KB_GRAPH.value}>  {{ ?t zot:tag ?val . FILTER(STR(?val) = "{tag_filter}") }}
+            GRAPH <{GRAPH_URI.value}> {{ ?s {note_predicate} ?o . BIND({note_predicate} AS ?p) ?s zot:tags ?t . }}
+            GRAPH <{KB_GRAPH.value}>  {{ ?t zot:tag ?val . FILTER(STR(?val) = {Literal(tag_filter)}) }}
             }}
             """
 
@@ -696,7 +711,7 @@ def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode
 
         logger.info("Number of notes: %s", len(note_items))
 
-        if delete:
+        if delete and SEMANTIC_HTML_GRAPH not in deleted_graphs:
             logger.warning("Deleting quads!")
 
             # delete_query = f"""
@@ -718,6 +733,7 @@ def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode
                 # store.update(delete_query)
                 if SEMANTIC_HTML_GRAPH and SEMANTIC_HTML_GRAPH != GRAPH_URI:
                     store.remove_graph(SEMANTIC_HTML_GRAPH)
+                    deleted_graphs.add(SEMANTIC_HTML_GRAPH)
                     logger.info(f"Removed named graph {SEMANTIC_HTML_GRAPH}!")
                 else:
                     logger.warning(f"Did not delete graph, as identical to library graph!")
@@ -736,6 +752,7 @@ def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode
             # THE ACTUAL PARSING
             if isinstance(obj, Literal):
                 count += 1
+                run_count += 1
                 html = obj.value
                 note_uri = subject.value if hasattr(subject, "value") else str(subject)
                 result = plugin.run(html_str=html, note_uri=note_uri)
@@ -749,10 +766,10 @@ def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode
                     logger.debug("JSON-LD parsed")
                 except Exception as e:
                     logger.error(f"Error when parsing note: {e}")
-        logger.info(f"Parsed {count} notes!")
+        logger.info(f"Parsed {run_count} notes in this configuration!")
 
         try:
-            if push and count > 0:            
+            if push and run_count > 0:            
                 store.bulk_extend(parser_store)
                 logger.info(f"Extended store from parser results: {len(parser_store)} quads")
                 if map_KB and knowledge_base:
@@ -794,4 +811,5 @@ def parse_all_notes(lib: ZoteroLibrary, store: Store, note_predicate : NamedNode
     logger.info(f"Semantic-HTML parsing completed, {count} notes parsed")
     return count
 
+# End
 # End
