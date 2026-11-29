@@ -5,9 +5,8 @@ from typing import Dict, Iterator, Tuple, Any, Iterable, Callable
 from functools import lru_cache
 from pathlib import Path
 import json
+import os
 from copy import deepcopy
-ensure_import("ollama==0.6.1", requirements=None)
-from ollama import Client
 
 logger=plugin_logger()
 
@@ -19,11 +18,93 @@ def get_llm_config(config_path: Path | str | None = None) -> dict[str, Any]:
     cfg = load_dict_like(cfg_path, label="LLM Config", verbose=False)
     return cfg.get("llm") or cfg
     
-def make_llm_client(config:dict): 
-    client_cfg = config.get('client')
-    logger.debug(f"{client_cfg}")
-    ollama_cfg = client_cfg or {'host':'http://ollama:11434'}
-    return Client(**ollama_cfg)
+class LLMResponseError(Exception):
+    def __init__(self, status_code: int, error: str):
+        super().__init__(error)
+        self.status_code = status_code
+        self.error = error
+
+
+def get_llm_provider(config: dict) -> str:
+    provider = str((config.get("client") or {}).get("provider", "ollama")).lower()
+    if provider not in {"ollama", "openai"}:
+        raise ValueError(f"Unknown LLM provider: {provider}")
+    return provider
+
+
+def make_llm_client(config: dict):
+    client_cfg = dict(config.get("client") or {})
+    provider = get_llm_provider(config)
+    client_cfg.pop("provider", None)
+    logger.debug("LLM provider: %s", provider)
+
+    if provider == "openai":
+        ensure_import("openai==1.50.0", requirements=None)
+        from openai import OpenAI
+
+        host = client_cfg.pop("host", None)
+        if host:
+            client_cfg.setdefault("base_url", host)
+        if client_cfg.get("api_key"):
+            client_cfg["api_key"] = os.path.expandvars(client_cfg["api_key"])
+        return OpenAI(**client_cfg)
+
+    ensure_import("ollama==0.6.1", requirements=None)
+    from ollama import Client
+
+    client_cfg.setdefault("host", "http://ollama:11434")
+    api_key = client_cfg.pop("api_key", None)
+    if api_key:
+        client_cfg["headers"] = {
+            **(client_cfg.get("headers") or {}),
+            "Authorization": f"Bearer {os.path.expandvars(api_key)}",
+        }
+    return Client(**client_cfg)
+
+
+def chat(config: dict, payload: dict) -> dict:
+    """Non-streaming chat; preserve the existing Ollama response shape."""
+    payload = deepcopy(payload)
+    if payload.get("stream", False) is not False:
+        raise ValueError("This endpoint only supports stream=false.")
+    payload["stream"] = False
+    client = make_llm_client(config)
+
+    if get_llm_provider(config) == "openai":
+        from openai import APIConnectionError, APIStatusError
+
+        for key, value in (payload.pop("options", None) or {}).items():
+            target = {"num_predict": "max_tokens"}.get(key, key)
+            if target not in {"temperature", "top_p", "max_tokens", "seed", "stop"}:
+                raise ValueError(f"Unsupported OpenAI option: {key}")
+            payload.setdefault(target, value)
+        try:
+            response = client.chat.completions.create(**payload)
+        except APIConnectionError as exc:
+            raise ConnectionError("LLM server is unreachable.") from exc
+        except APIStatusError as exc:
+            raise LLMResponseError(exc.status_code, str(exc)) from exc
+        if not response.choices:
+            raise LLMResponseError(502, "Model returned no choices.")
+        choice = response.choices[0]
+        result = {
+            "model": response.model,
+            "message": choice.message.model_dump(mode="json", exclude_none=True),
+            "done": True,
+            "done_reason": choice.finish_reason,
+        }
+        if response.usage:
+            result["prompt_eval_count"] = response.usage.prompt_tokens
+            result["eval_count"] = response.usage.completion_tokens
+        return result
+
+    from ollama import ResponseError
+
+    try:
+        response = client.chat(**payload)
+    except ResponseError as exc:
+        raise LLMResponseError(exc.status_code, exc.error) from exc
+    return response.model_dump(mode="json", exclude_none=True)
 
 DEFAULT_CHAT = {
     "model": "qwen2.5:7b",
@@ -96,15 +177,20 @@ def build_langextract_examples(examples_cfg: list[dict[str, Any]]):
         for ex in examples_cfg
     ]
 
+
+def _task_client_config(llm_config: dict, task_cfg: dict) -> dict:
+    client_cfg = {**(llm_config.get("client") or {}), **(task_cfg.get("client") or {})}
+    if task_cfg.get("provider"):
+        client_cfg["provider"] = task_cfg["provider"]
+    return {**llm_config, "client": client_cfg}
+
+
 def run_langextract(
     user_input: str,
     llm_config: dict[str, Any],
     task: str,
     overrides: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    ensure_import("langextract==1.3.0", requirements=None)
-    import langextract as lx
-
     overrides = overrides or {}
     le_tasks = llm_config.get("langextract") or {}
 
@@ -114,32 +200,80 @@ def run_langextract(
     cfg = deepcopy(le_tasks[task])
     cfg.update({k: v for k, v in overrides.items() if v is not None})
 
-    logger.debug(json.dumps(cfg,indent=4))
+    if cfg.get("enabled", True) is False:
+        return []
 
-    client_host = (llm_config.get("client") or {}).get("host", "http://ollama:11434")
+    ensure_import("langextract==1.3.0", requirements=None)
+    import langextract as lx
 
-    model = cfg.get("model", "qwen2.5:7b-instruct")
-    model_url = cfg.get("model_url") or client_host
+    effective_config = _task_client_config(llm_config, cfg)
+    provider = get_llm_provider(effective_config)
+    client_cfg = effective_config["client"]
+    # LangExtract 1.3.0 needs temperature in provider_kwargs when using config=.
+    provider_kwargs = {
+        "temperature": cfg.get("temperature", 0.0),
+    }
+    if provider == "openai":
+        ensure_import("openai==1.50.0", requirements=None)
+        provider_kwargs.update({
+            "max_workers": cfg.get("max_workers", 1),
+            "api_key": os.path.expandvars(
+                cfg.get("api_key") or client_cfg.get("api_key")
+                or os.getenv("OPENAI_API_KEY", "")
+            ),
+            "base_url": cfg.get("model_url") or client_cfg.get("base_url")
+                or client_cfg.get("host") or os.getenv("OPENAI_BASE_URL"),
+            "organization": client_cfg.get("organization"),
+        })
+    else:
+        provider_kwargs.update({
+            "model_url": cfg.get("model_url") or client_cfg.get("host", "http://ollama:11434"),
+            "timeout": cfg.get("timeout", client_cfg.get("timeout", 300)),
+            "api_key": os.path.expandvars(cfg.get("api_key") or client_cfg.get("api_key") or "") or None,
+        })
+
+    model = cfg.get("model", "gpt-4o-mini" if provider == "openai" else "qwen2.5:7b-instruct")
 
     examples = build_langextract_examples(cfg.get("examples", []))
 
     model_config = lx.factory.ModelConfig(
         model_id=model,
-        provider_kwargs={
-            "model_url": model_url,
-            "timeout": cfg.get("timeout", 300),
-        },
+        provider="OpenAILanguageModel" if provider == "openai" else "OllamaLanguageModel",
+        provider_kwargs=provider_kwargs,
     )
 
+    language_model = lx.factory.create_model(
+        config=model_config,
+        use_schema_constraints=False,
+    )
+
+    if provider == "openai":
+        language_model._client = language_model._client.with_options(
+            timeout=float(cfg.get("timeout", client_cfg.get("timeout", 300))),
+            max_retries=int(
+                cfg.get("max_retries", client_cfg.get("max_retries", 0))
+            ),
+        )
+        
     result = lx.extract(
         text_or_documents=user_input,
         prompt_description=cfg["prompt_description"],
         examples=examples,
-        config=model_config,
+        model=language_model,
+        use_schema_constraints=False,
         temperature=cfg.get("temperature", 0.0),
         max_char_buffer=cfg.get("max_char_buffer", 1200),
         extraction_passes=cfg.get("extraction_passes", 1),
         max_workers=cfg.get("max_workers", 1),
+        # Debug
+        # resolver_params={"suppress_parse_errors": False},
+        # debug=True,
+        # show_progress=False,
+    )
+
+    logger.debug(
+        "LangExtract before Filter: %r",
+        result.extractions,
     )
 
     items = []
@@ -155,8 +289,8 @@ def run_langextract(
 
         items.append({
             "concept": e.extraction_text,
-            "normalized": e.attributes.get("normalized"),
-            "translation": e.attributes.get("translation"),
+            "normalized": (e.attributes or {}).get("normalized"),
+            "translation": (e.attributes or {}).get("translation"),
             "start": start,
             "end": end,
             "evidence": user_input[start:end],
@@ -166,7 +300,7 @@ def run_langextract(
 
 def llm(user_input: str, llm_kwargs: dict | None = None) -> Any:
     llm_kwargs = dict(llm_kwargs or {})
-    config_path = llm_kwargs.pop("config_path")
+    config_path = llm_kwargs.pop("config_path", None)
     framework = llm_kwargs.pop("framework", "ollama")
     task = llm_kwargs.pop("task", "chat")
 
@@ -175,7 +309,9 @@ def llm(user_input: str, llm_kwargs: dict | None = None) -> Any:
     if framework == "langextract":
         return run_langextract(user_input, config, task, llm_kwargs)
 
-    if framework == "ollama":
+    if framework in {"ollama", "openai", "chat"}:
+        if framework == "openai":
+            llm_kwargs.setdefault("provider", "openai")
         return run_ollama_chat(user_input, config, task, llm_kwargs)
 
     raise ValueError(f"Unknown LLM framework: {framework}")
@@ -188,8 +324,6 @@ def run_ollama_chat_legacy(user_input: str, llm_kwargs: dict | None = None) -> s
         raise TypeError("input must be string.")
     
     llm_config = get_llm_config(config_path)
-    client = make_llm_client(llm_config)
-
     
     llmcfg = llm_kwargs | llm_config
     task = llmcfg.get('task', 'n/a')
@@ -219,8 +353,8 @@ def run_ollama_chat_legacy(user_input: str, llm_kwargs: dict | None = None) -> s
     
     try:
         logger.debug(f"Using Ollama host: {host}, model: {payload.get('model', 'n/a')}, task: {task}")
-        response = client.chat(**payload)
-        content = getattr(response.message, "content", None)
+        response = chat(llm_config, payload)
+        content = response.get("message", {}).get("content")
         if not isinstance(content, str):
             raise ValueError("Response invalid.")
         # content_dict = load_dict_like(content.strip(),default={'response':''})
@@ -238,12 +372,9 @@ def run_ollama_chat(
 ) -> str:
     overrides = overrides or {}
 
-    client = make_llm_client(llm_config)
     chat_cfg = build_chat_config(llm_config, task=task)
-
-    model_override = overrides.get("model")
-    if isinstance(model_override, str) and model_override.strip():
-        chat_cfg["model"] = model_override
+    chat_cfg.update({k: v for k, v in overrides.items() if v is not None})
+    effective_config = _task_client_config(llm_config, chat_cfg)
 
     payload = {
         "model": chat_cfg["model"],
@@ -257,10 +388,10 @@ def run_ollama_chat(
         },
     }
 
-    response = client.chat(**payload)
-    content = getattr(response.message, "content", None)
+    response = chat(effective_config, payload)
+    content = response.get("message", {}).get("content")
 
     if not isinstance(content, str):
-        raise ValueError("Invalid Ollama response.")
+        raise ValueError("Invalid LLM response.")
 
     return content.strip()

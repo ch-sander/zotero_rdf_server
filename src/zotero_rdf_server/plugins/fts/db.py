@@ -1,6 +1,7 @@
 from .helpers import ensure_import, resolve_config_path, plugin_logger, safe_doc_id
 ensure_import("opensearchpy")
 import uuid
+import json
 from datetime import datetime, timezone
 from typing import Dict, Iterator, Tuple, Any, Iterable, Callable, Optional
 from opensearchpy import OpenSearch
@@ -10,6 +11,10 @@ from functools import lru_cache
 from pathlib import Path
 from collections import Counter
 import logging
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 logger=plugin_logger()
 
@@ -224,19 +229,91 @@ try:
 except Exception:    
     EXPORT_DIRECTORY = Path().resolve()
 
+def _llm_cache_key(record: dict):
+    cfg = record.get("config") or {}
+    source = record.get("input") or {}
+    return (
+        source.get("doc_id"), source["sequence"],
+        str(cfg.get("framework", "ollama")).lower().strip(),
+        cfg.get("task", "task"),
+    )
+
+
+def _read_llm_jsonl(path: Path) -> dict:
+    records = {}
+    if not path.exists():
+        return records
+    with path.open(encoding="utf-8") as stream:
+        if fcntl is not None:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_SH)
+        for line_no, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                if record["response"] is None:
+                    continue
+                records[_llm_cache_key(record)] = record
+            except (ValueError, KeyError, TypeError, AttributeError):
+                logger.warning("Ignoring invalid LLM cache record %s:%s", path, line_no)
+    return records
+
+
+def _append_llm_jsonl(path: Path, record: dict) -> None:
+    """Append revisions; the last record for an item/page/framework/task wins."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = (json.dumps(record, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+    with path.open("a+b") as stream:
+        if fcntl is not None:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        # Recover cleanly after an interrupted final write.
+        if stream.seek(0, 2):
+            stream.seek(-1, 2)
+            if stream.read(1) != b"\n":
+                stream.write(b"\n")
+        stream.write(line)
+
+
+def iter_cached_llm_pages(*, doc_id: str, llm_kwargs: dict):
+    """Replay all cached pages of an item, without OCR or a model import."""
+    pages = {}
+    item_id = safe_doc_id(doc_id)
+    for task in llm_kwargs.get("tasks") or []:
+        output = (task.get("file_kwargs") or {}).get("llm_out")
+        if not output:
+            continue
+        root = (EXPORT_DIRECTORY / output).resolve()
+        if Path(output).is_absolute():
+            raise ValueError(f"Absolute paths are not allowed: {output}")
+        root.relative_to(EXPORT_DIRECTORY.resolve())
+        records = _read_llm_jsonl(root / f"{item_id}.jsonl")
+        # Keep old per-page caches usable during the transition.
+        for legacy_file in sorted((root / item_id).glob("*.json")):
+            try:
+                record = json.loads(legacy_file.read_text(encoding="utf-8"))
+                records.setdefault(_llm_cache_key(record), record)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                logger.warning("Ignoring invalid legacy LLM cache %s", legacy_file)
+        framework = str(task.get("framework", "ollama")).lower().strip()
+        for (item, sequence, backend, name), record in records.items():
+            if item == doc_id and backend == framework and name == task.get("task", "task"):
+                pages.setdefault(sequence, record["input"].get("text", ""))
+    yield from sorted(pages.items())
+
+
 def run_llm_tasks(
     *,
     text: str,
     doc_id: str | None,
     sequence: int,
     llm_kwargs: dict,
+    cache_state: dict | None = None,
 ) -> dict:
-    from .analysis.llm import llm, get_llm_config
     from .helpers import clean_ocr, make_json_safe
     from zotero_rdf_server.utils import load_dict_like
     import json
 
-    get_llm_config.cache_clear()
+    cache_state = cache_state if cache_state is not None else {}
 
     _doc_id = safe_doc_id(doc_id)
     def _resolve_out(p: Optional[str], doc_dir:str|None = _doc_id) -> Optional[Path]:
@@ -245,9 +322,9 @@ def run_llm_tasks(
             return None
         pp = Path(p)
         if pp.is_absolute():
-            logger.error(f"Absolute paths are not allowed: {pp}")
-            return (EXPORT_DIRECTORY / doc_dir).resolve()
+            raise ValueError(f"Absolute paths are not allowed: {pp}")
         result_path = (EXPORT_DIRECTORY / pp / doc_dir).resolve() if doc_dir else (EXPORT_DIRECTORY / pp ).resolve()
+        result_path.relative_to(EXPORT_DIRECTORY.resolve())
         logger.debug(f"Export path set: {result_path}")
         return result_path
 
@@ -257,6 +334,11 @@ def run_llm_tasks(
     for llm_task in llm_tasks:        
         llm_meta = dict(llm_task or {})
         llm_task_kwargs = dict(llm_task or {"task": "task"})
+        llm_task_kwargs.setdefault("task", "task")
+        enabled = (
+            llm_task_kwargs.pop("enabled", True) is not False
+            and llm_kwargs.get("enabled", True) is not False
+        )
         
         llm_datatype = str(llm_task_kwargs.pop("datatype", "json")).lower().strip()
         llm_task_kwargs["config_path"] = (
@@ -273,33 +355,59 @@ def run_llm_tasks(
         wadm_file = None    
         llm_file = None
         llm_response = None
-        cache_exists = False
         used_cache = False
+        legacy_record = None
+        records = {}
+        key = (doc_id, sequence, framework, llm_task_kwargs["task"])
 
         if llm_out:
-            llm_file = _resolve_out(llm_out, _doc_id) / f"{sequence:04d}.json"
-            cache_exists = llm_file.exists()
+            llm_file = _resolve_out(llm_out, None) / f"{_doc_id}.jsonl"
+            if llm_file not in cache_state:
+                cache_state[llm_file] = _read_llm_jsonl(llm_file)
+            records = cache_state[llm_file]
 
         should_read_cache = (
             llm_file is not None
-            and save_llm in {"skip", "active"}
-            and cache_exists
+            and (save_llm in {"skip", "active"} or not enabled)
         )
 
         if should_read_cache:
             try:
-                llm_response_file = json.loads(llm_file.read_text(encoding="utf-8"))
-                llm_response = llm_response_file.get("response")
-                used_cache = True
-                logger.info(f"Used Cache\nTask {str(llm_task.get('task', 'n/a')).upper()}\nDocument {doc_id}:{sequence}")
-            except Exception:
+                record = records.get(key)
+                if record is None:
+                    legacy_file = _resolve_out(llm_out, _doc_id) / f"{sequence:04d}.json"
+                    if legacy_file.exists():
+                        candidate = json.loads(legacy_file.read_text(encoding="utf-8"))
+                        if _llm_cache_key(candidate) == key:
+                            record = legacy_record = candidate
+                if record is not None:
+                    llm_response = record.get("response")
+                    used_cache = llm_response is not None
+                    logger.info("Used LLM cache for task=%s document=%s:%s", key[3], doc_id, sequence)
+            except (ValueError, KeyError, TypeError, AttributeError):
                 llm_response = None
                 used_cache = False
 
-        if llm_response is None:
+        if not used_cache:
+            if not enabled or not text:
+                continue
             try:
+                # Cache-only indexing must work without importing any model SDK.
+                from .analysis.llm import llm, get_llm_config
+                get_llm_config.cache_clear()
 
-                llm_response = llm(clean_ocr(text), llm_task_kwargs)
+                llm_call_id = uuid.uuid4().hex[:12]
+
+                logger.info(
+                    "LLM START id=%s doc=%s page=%s task=%s",
+                    llm_call_id, doc_id, sequence, llm_task_kwargs["task"],
+                )
+
+                try:
+                    llm_response = llm(clean_ocr(text), llm_task_kwargs)
+                finally:
+                    logger.info("LLM END id=%s", llm_call_id)
+
                 logger.debug(
                     "Raw LLM response\nTask %s\nDocument %s:%s\n%s",
                     llm_task.get("task", "n/a"),
@@ -314,39 +422,39 @@ def run_llm_tasks(
                     doc_id,
                     sequence,
                 )
-                llm_response = []
+                # Failed calls must not become permanent empty cache entries.
+                continue
             logger.info(f"LLM Processing\nTask {str(llm_task.get('task', 'n/a')).upper()}\nDocument {doc_id}:{sequence}\nModel {llm_task_kwargs.get('model', 'n/a')}\nFramework {framework}")
 
         if llm_datatype == "json":
-            llm_result = load_dict_like(
+            llm_result = llm_response if isinstance(llm_response, (list, dict)) else load_dict_like(
                 llm_response,
                 label=f"LLM page response for {doc_id}:{sequence}",
-                default=[],
-                verbose=not used_cache or framework!="langextract", # TODO omitting verbose...? Maybe make lenghth-dependent?
-            )        
+                default=None,
+                verbose=not used_cache or framework!="langextract",
+            )
+            if not isinstance(llm_result, (list, dict)):
+                logger.error("Invalid LLM JSON for task=%s document=%s:%s", key[3], doc_id, sequence)
+                continue
         else:
             llm_result = llm_response or []
 
-        for key in llm_mapping_keys:
-            llm_dict[key] = llm_result
+        for mapping_key in llm_mapping_keys:
+            llm_dict[mapping_key] = llm_result
 
         should_write_cache = (
             llm_file is not None
-            and not used_cache
             and (
-                save_llm == "overwrite"
-                or (save_llm == "active" and not cache_exists)
+                (save_llm == "overwrite" and not used_cache)
+                or (save_llm == "active" and (not used_cache or legacy_record is not None))
             )
         )
 
         if should_write_cache:
-            llm_result_file = {"config": llm_meta, "response": llm_result or [], 'generated':datetime.now(timezone.utc).isoformat(), 'input':{'text':text, 'doc_id':doc_id,'sequence':sequence}}
+            llm_result_file = legacy_record or {"config": llm_meta, "response": llm_result, 'generated':datetime.now(timezone.utc).isoformat(), 'input':{'text':text, 'doc_id':doc_id,'sequence':sequence}}
             llm_safe = make_json_safe(llm_result_file)
-            llm_file.parent.mkdir(parents=True, exist_ok=True)
-            llm_file.write_text(
-                json.dumps(llm_safe, indent=4, default=str),
-                encoding="utf-8",
-            )
+            _append_llm_jsonl(llm_file, llm_safe)
+            records[key] = llm_safe
             logger.info(f"Stored {llm_file}...")
 
         if framework == "langextract" and wadm_out:
@@ -398,7 +506,8 @@ def page_docs(
 
     now = datetime.now(timezone.utc).isoformat()
     vector = isinstance(vector_kwargs, dict) and vector_kwargs.get('framework')
-    use_llm = isinstance(llm_kwargs, (dict)) and llm_kwargs.get('tasks')
+    use_llm = bool(isinstance(llm_kwargs, dict) and llm_kwargs.get('tasks'))
+    llm_cache_state = {}
 
     if vector:
         from .analysis.vector import embed
@@ -412,12 +521,13 @@ def page_docs(
             vector_doc = embed(clean_ocr(text),**vector_kwargs)
 
         llm_dict = {}
-        if use_llm and text:
+        if use_llm:
             llm_dict = run_llm_tasks(
                 text=text,
                 doc_id=doc_id,
                 llm_kwargs=llm_kwargs,
                 sequence=sequence,
+                cache_state=llm_cache_state,
             )
 
         for index_name in targets:            

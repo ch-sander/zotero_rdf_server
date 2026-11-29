@@ -606,7 +606,12 @@ def ingest_route(
                                 logger.warning(f"SLICE of {len(items)} for worker {worker_id} of {total_workers} workers")
                                 items = get_worker_slice(items=items,worker_id=worker_id,total_workers=total_workers)
                                 logger.info(f"Got {len(items)} after SLICE!")
-
+                                logger.warning(
+                                    "ASSIGNED worker=%s reverse=%s count=%s",
+                                    worker_id,
+                                    reverse_x,
+                                    len(items),                                    
+                                )
                             logger.info(f"SPARQL returned columns: {var_names}")
                             logger.info(f"{len(items)} results (store LEN: {len(store)})")
 
@@ -3004,76 +3009,58 @@ def rerun_ocr(
 # Proxies
 
 
-@router.post("/proxy/ollama", tags=["Proxy"])
-def ollama_proxy(payload: dict = Body(...)):
-    from ollama import ResponseError
-    from .analysis.llm import get_llm_config, llm, make_llm_client
+@router.post("/proxy/llm", tags=["Proxy"])
+def llm_proxy(payload: dict = Body(...)):
+    from .analysis.llm import LLMResponseError, chat, get_llm_config, llm
     from .helpers import resolve_config_path
 
     try:
-        # Existing task-based requests: user_input + llm_kwargs
         if "user_input" in payload:
             user_input = payload["user_input"]
             kwargs = payload.get("llm_kwargs")
             if kwargs is None:
                 kwargs = {}
-
             if not isinstance(user_input, str) or not isinstance(kwargs, dict):
                 raise HTTPException(
-                    422,
-                    "user_input must be a string and llm_kwargs must be an object.",
+                    422, "user_input must be a string and llm_kwargs must be an object."
                 )
-
             kwargs = dict(kwargs)
             kwargs.setdefault("config_path", resolve_config_path())
-
             raw = llm(user_input=user_input, llm_kwargs=kwargs)
-
             try:
-                parsed = json.loads(raw)
+                # LangExtract already returns a Python list.
+                parsed = json.loads(raw) if isinstance(raw, str) else raw
             except json.JSONDecodeError as exc:
-                raise HTTPException(
-                    502, "Model did not return valid JSON."
-                ) from exc
-
+                raise HTTPException(502, "Model did not return valid JSON.") from exc
             if not isinstance(parsed, list):
                 raise HTTPException(502, "Model JSON is not a list.")
-
             return parsed
 
-        # Free chat: forward the request directly to Ollama
         model = payload.get("model")
         if not isinstance(model, str) or not model.strip():
             raise HTTPException(422, "model must be a non-empty string.")
-
         if not isinstance(payload.get("messages"), list):
             raise HTTPException(422, "messages must be a list.")
-
         if payload.get("stream", False) is not False:
-            raise HTTPException(
-                422, "This endpoint only supports stream=false."
-            )
+            raise HTTPException(422, "This endpoint only supports stream=false.")
 
         config = get_llm_config(resolve_config_path())
-        client = make_llm_client(config)
-
         try:
-            response = client.chat(**{**payload, "stream": False})
+            return chat(config, payload)
         except (TypeError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
-        return response.model_dump(mode="json", exclude_none=True)
-
     except HTTPException:
         raise
-    except ResponseError as exc:
-        status = exc.status_code if 400 <= exc.status_code <= 599 else 502
+    except LLMResponseError as exc:
+        status = exc.status_code if isinstance(exc.status_code, int) and 400 <= exc.status_code <= 599 else 502
         raise HTTPException(status, exc.error) from exc
     except ConnectionError as exc:
-        raise HTTPException(502, "Ollama is unreachable.") from exc
+        raise HTTPException(502, "LLM server is unreachable.") from exc
     except Exception as exc:
-        raise HTTPException(500, f"Ollama proxy failed: {exc}") from exc
+        raise HTTPException(500, f"LLM proxy failed: {exc}") from exc
 
+ 
 @open_router.get("/proxy/search/{index}/_mapping", tags=["Proxy"])
 async def get_mapping(index: str):
     from .db import get_os_client

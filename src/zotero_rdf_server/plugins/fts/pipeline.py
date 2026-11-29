@@ -34,7 +34,7 @@ def ingest_pipeline(
     export_kwargs: dict | None = None,
 ):
 
-    from .db import index_stream
+    from .db import index_stream, run_llm_tasks, iter_cached_llm_pages
     from zotero_rdf_server.utils import load_dict_like
     from .export.export_data import make_item_data, make_page_data
     from .export.export_paths import resolve_export_path
@@ -347,6 +347,7 @@ def ingest_pipeline(
         and not qlever_enabled
         and not xml_enabled
         and not html_enabled
+        and not llm_kwargs.get("tasks")
     ):
         return [{
             "error": (
@@ -360,10 +361,9 @@ def ingest_pipeline(
         from .analysis.vector import embed
         from .helpers import clean_ocr
 
-    use_llm = isinstance(llm_kwargs, dict) and llm_kwargs.get("tasks")
+    use_llm = bool(isinstance(llm_kwargs, dict) and llm_kwargs.get("tasks"))
     if use_llm:
-        logger.warning("LLM active!")
-        from .analysis.llm import llm
+        logger.info("LLM tasks: %s", "cache only" if llm_kwargs.get("enabled", True) is False else "enabled")
 
     make_pages_fn = None
     client = None
@@ -516,6 +516,7 @@ def ingest_pipeline(
                             or qlever_enabled
                             or xml_enabled
                             or html_enabled
+                            or use_llm
                         ),
                         pipeline_meta=pipeline_meta,
                     ):
@@ -589,6 +590,7 @@ def ingest_pipeline(
         ):
             for i, obj in enumerate(items, start=1):
                 stats = {"pages_emitted": 0}
+                llm_cache_state = {}
                 payload = dict(obj)
                 doc_id = payload.pop("_id", None)
                 input_ = payload.pop("_input", None) or payload.pop("_url", None)
@@ -662,6 +664,15 @@ def ingest_pipeline(
                                 logger.debug(vector_doc)
                                 result_page["vector"] = vector_doc
 
+                            if use_llm:
+                                result_page.update(run_llm_tasks(
+                                    text=page_text,
+                                    doc_id=doc_id,
+                                    sequence=page_no,
+                                    llm_kwargs=llm_kwargs,
+                                    cache_state=llm_cache_state,
+                                ))
+
                             pages.append(result_page)
 
                     elif text != "":
@@ -713,6 +724,17 @@ def ingest_pipeline(
                             "text": text,
                         })
                         stats["pages_emitted"] = 1
+
+                    if use_llm and not from_source:
+                        llm_dict = run_llm_tasks(
+                            text=text,
+                            doc_id=doc_id,
+                            sequence=sequence,
+                            llm_kwargs=llm_kwargs,
+                            cache_state=llm_cache_state,
+                        )
+                        if pages:
+                            pages[-1].update(llm_dict)
 
                     if qlever_sink is not None:
                         logger.info(
@@ -860,21 +882,27 @@ def ingest_pipeline(
                         node_value=obj,
                     )
 
-                if from_source:
-                    if not input_:
+                replay_cache = (
+                    use_llm and llm_kwargs.get("enabled", True) is False
+                    and not from_source and not text and "_idx" not in obj
+                )
+                if from_source or replay_cache:
+                    if from_source and not input_:
                         logger.error(
                             "from_source=true requires '_input' in each item"
                         )
                         continue
 
-                    logger.info("Ingest Pipeline with input from source!")
+                    logger.info("Ingest Pipeline from %s", "LLM cache" if replay_cache else "source")
                     digest = index_stream(
                         client=client,
                         oscfg=oscfg,
-                        input=input_,
+                        input=input_ or f"cache:{doc_id}",
                         doc_id=doc_id,
                         label=label,
-                        url_to_text_pages_fn=make_pages_fn(
+                        url_to_text_pages_fn=(lambda _input: iter_cached_llm_pages(
+                            doc_id=doc_id, llm_kwargs=llm_kwargs,
+                        )) if replay_cache else make_pages_fn(
                             doc_id or "",
                             stats,
                             rdf_sink=rdf_sink,
@@ -891,7 +919,7 @@ def ingest_pipeline(
                         llm_kwargs=llm_kwargs,
                     )
 
-                    digest["from_source"] = True
+                    digest["from_source"] = from_source
                     digest["framework"] = framework
                     digest["ocr_pages"] = stats["pages_emitted"]
 
@@ -966,28 +994,13 @@ def ingest_pipeline(
                         )
                         d["vector"] = vector_doc
 
-                    if use_llm:  # TODO adjust
-                        llm_kwargs_item = dict(llm_kwargs)
-                        llm_mapping_key = llm_kwargs_item.pop(
-                            "mapping_key",
-                            "llm",
-                        )
-                        llm_mapping_keys = (
-                            llm_kwargs_item.pop("mapping_keys", None)
-                            or [llm_mapping_key]
-                        )
-                        llm_response = llm(
-                            clean_ocr(text),
-                            llm_kwargs_item,
-                        )
-                        logger.debug(llm_response)
-                        llm_dict = load_dict_like(llm_response)
-                        if llm_dict:
-                            for key in llm_mapping_keys:
-                                d[key] = llm_response
-                            logger.debug(
-                                json.dumps(llm_dict, indent=4)
-                            )
+                    if use_llm:
+                        d.update(run_llm_tasks(
+                            text=text,
+                            doc_id=doc_id,
+                            sequence=sequence,
+                            llm_kwargs=llm_kwargs,
+                        ))
 
                     digest = index_stream(
                         client=client,
