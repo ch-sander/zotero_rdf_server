@@ -1,0 +1,762 @@
+{
+  "@type": [
+    "Note",
+    "mic:BibliographicNote"
+  ],
+  "@context": {
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "schema": "http://schema.org/",
+    "doco": "http://purl.org/spar/doco/",
+    "dcterms": "http://purl.org/dc/terms/",
+    "prov": "http://www.w3.org/ns/prov#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "@vocab": "https://semantic-html.org/vocab#",
+    "Note": "doco:Document",
+    "Structure": "doco:DiscourseElement",
+    "Locator": "ex:Locator",
+    "Doc": "doco:Section",
+    "Annotation": "schema:Comment",
+    "Quotation": "doco:BlockQuotation",
+    "note": {
+      "@id": "inNote",
+      "@type": "@id"
+    },
+    "structure": {
+      "@id": "inStructure",
+      "@type": "@id"
+    },
+    "locator": {
+      "@id": "hasLocator",
+      "@type": "@id"
+    },
+    "quotation": {
+      "@id": "inQuotation",
+      "@type": "@id"
+    },
+    "sameAs": {
+      "@id": "owl:sameAs",
+      "@type": "@id"
+    },
+    "doc": {
+      "@id": "dcterms:isPartOf",
+      "@type": "@id"
+    },
+    "level": {
+      "@id": "doco:hasLevel",
+      "@type": "xsd:int"
+    },
+    "orderIndex": {
+      "@id": "doco:hasSequenceNumber",
+      "@type": "xsd:int"
+    },
+    "treeIndex": {
+      "@id": "schema:position",
+      "@type": "xsd:int"
+    },
+    "generatedAtTime": {
+      "@id": "prov:generatedAtTime",
+      "@type": "xsd:dateTime"
+    },
+    "mic": "urn:michelitsch:vocab:",
+    "ex": "https://semantic-html.org/vocab#"
+  },
+  "Document": {
+    "xpath": [
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h1[1]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h1[position()>1]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h2",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h3",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/p",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/ul[not(li/ul or li/ol)]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Druckausgabe:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Handschrift:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Exemplar:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Band:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Werkteil:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Inhaltsabschnitt:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Beigabe:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Nachweis:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']][ul or ol]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Fußnote:']][ul or ol]"
+    ],
+    "types": [
+      "Doc"
+    ]
+  },
+  "Locator": {
+    "xpath": [
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/p/code"
+    ],
+    "find": "^(?:\\d+[a-z]?|unnummeriert)$",
+    "types": [
+      "Locator",
+      "mic:EntryBoundary"
+    ]
+  },
+  "Structure": {
+    "xpath": [
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h1[position()>1]",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h2",
+      "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h3"
+    ],
+    "types": [
+      "Structure"
+    ]
+  },
+  "Annotation": {
+    "NoteTitle": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h1[1]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:NoteTitle"
+      ]
+    },
+    "SectionTitle": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h1[position()>1]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SectionTitle"
+      ]
+    },
+    "AuthorName": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h2"
+      ],
+      "types": [
+        "Annotation",
+        "mic:AuthorName"
+      ]
+    },
+    "EditorialWorkNumber": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h3"
+      ],
+      "types": [
+        "Annotation",
+        "mic:EditorialWorkNumber"
+      ],
+      "find": "(?<=Werk )\\d+[a-z]?\\b"
+    },
+    "EntryNumber": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/p/code[normalize-space(.)!='unnummeriert']"
+      ],
+      "types": [
+        "Annotation",
+        "mic:EntryNumber"
+      ],
+      "find": "^\\d+[a-z]?$"
+    },
+    "UnnumberedEntry": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/p/code[normalize-space(.)='unnummeriert']"
+      ],
+      "types": [
+        "Annotation",
+        "mic:UnnumberedEntry"
+      ]
+    },
+    "WorkTitle": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h3/following-sibling::*[1][self::p]/em",
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]/h3/following-sibling::*[1][self::p]/i"
+      ],
+      "types": [
+        "Annotation",
+        "mic:WorkTitle"
+      ]
+    },
+    "EditionRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Druckausgabe:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:EditionRecord"
+      ]
+    },
+    "ManuscriptRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Handschrift:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ManuscriptRecord"
+      ]
+    },
+    "CopyRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Exemplar:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CopyRecord"
+      ]
+    },
+    "VolumeRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Band:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:VolumeRecord"
+      ]
+    },
+    "WorkPartRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Werkteil:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:WorkPartRecord"
+      ]
+    },
+    "ContentSectionRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Inhaltsabschnitt:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ContentSectionRecord"
+      ]
+    },
+    "SupplementRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Beigabe:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SupplementRecord"
+      ]
+    },
+    "ReferenceRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Nachweis:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ReferenceRecord"
+      ]
+    },
+    "CrossReferenceRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CrossReferenceRecord"
+      ]
+    },
+    "FootnoteRecord": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[(* | p/*)[self::strong or self::b][normalize-space(.)='Fußnote:']][ul or ol]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:FootnoteRecord"
+      ]
+    },
+    "OrderMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Orden:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:OrderMention"
+      ],
+      "find": "(?<=Orden: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "LifeDatesExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Lebensdaten:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:LifeDatesExpression"
+      ],
+      "find": "(?<=Lebensdaten: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "BiographicalDescription": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Biographisches:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:BiographicalDescription"
+      ],
+      "find": "(?<=Biographisches: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "NameVariant": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Namensvariante:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:NameVariant"
+      ],
+      "find": "(?<=Namensvariante: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "SourceMarker": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Kennzeichnung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SourceMarker"
+      ],
+      "find": "(?<=Kennzeichnung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "OriginalWorkNumber": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Originalzählung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:OriginalWorkNumber"
+      ],
+      "find": "(?<=Originalzählung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "SummaScopeExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Bezug:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SummaScopeExpression"
+      ],
+      "find": "(?<=Bezug: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "SourceStatus": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Status:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SourceStatus"
+      ],
+      "find": "(?<=Status: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "SourceComment": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Bemerkung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SourceComment"
+      ],
+      "find": "(?<=Bemerkung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "EditorialComment": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Redaktionelle Anmerkung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:EditorialComment"
+      ],
+      "find": "(?<=Redaktionelle Anmerkung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "TitleVariant": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Titelvariante:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:TitleVariant"
+      ],
+      "find": "(?<=Titelvariante: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "SourceQuotation": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Zitat:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SourceQuotation"
+      ],
+      "find": "(?<=Zitat: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "AttributionExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Zuschreibung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:AttributionExpression"
+      ],
+      "find": "(?<=Zuschreibung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "ScribeMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Schreiber:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ScribeMention"
+      ],
+      "find": "(?<=Schreiber: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "AttributedAuthorMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Verfasser:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:AttributedAuthorMention"
+      ],
+      "find": "(?<=Verfasser: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "EditorMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Herausgeber:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:EditorMention"
+      ],
+      "find": "(?<=Herausgeber: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "ContributorMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Bearbeiter:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ContributorMention"
+      ],
+      "find": "(?<=Bearbeiter: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "PrinterMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Drucker:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:PrinterMention"
+      ],
+      "find": "(?<=Drucker: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "PublisherMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Verlag:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:PublisherMention"
+      ],
+      "find": "(?<=Verlag: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "MaterialExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Material:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:MaterialExpression"
+      ],
+      "find": "(?<=Material: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "EditionStatement": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Auflage:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:EditionStatement"
+      ],
+      "find": "(?<=Auflage: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "SourceDescription": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Originalangabe:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:SourceDescription"
+      ],
+      "find": "(?<=Originalangabe: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "ContentDescription": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Beschreibung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ContentDescription"
+      ],
+      "find": "(?<=Beschreibung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "HoldingLocationMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Standort:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:HoldingLocationMention"
+      ],
+      "find": "(?<=Standort: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "Shelfmark": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Signatur:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:Shelfmark"
+      ],
+      "find": "(?<=Signatur: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "ManuscriptDateExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Datierung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ManuscriptDateExpression"
+      ],
+      "find": "(?<=Datierung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "ProductionPlaceMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Entstehungsort:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ProductionPlaceMention"
+      ],
+      "find": "(?<=Entstehungsort: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "PhysicalExtentExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Umfang:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:PhysicalExtentExpression"
+      ],
+      "find": "(?<=Umfang: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "BibliographicFormat": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Format:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:BibliographicFormat"
+      ],
+      "find": "(?<=Format: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "TextLocatorExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Lokator:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:TextLocatorExpression"
+      ],
+      "find": "(?<=Lokator: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "VolumeDesignation": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Band:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:VolumeDesignation"
+      ],
+      "find": "(?<=Band: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "RecordDesignation": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Bezeichnung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:RecordDesignation"
+      ],
+      "find": "(?<=Bezeichnung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "RecordedTitle": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Titel:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:RecordedTitle"
+      ],
+      "find": "(?<=Titel: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "Incipit": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Incipit:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:Incipit"
+      ],
+      "find": "(?<=Incipit: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "Explicit": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Explicit:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:Explicit"
+      ],
+      "find": "(?<=Explicit: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "ContainerTitle": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Enthalten in:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:ContainerTitle"
+      ],
+      "find": "(?<=Enthalten in: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "FootnoteLabel": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Kennung:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:FootnoteLabel"
+      ],
+      "find": "(?<=Kennung: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "FootnoteText": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Text:']]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:FootnoteText"
+      ],
+      "find": "(?<=Text: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "PublicationPlaceMention": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Ort:']][ancestor::li[(* | p/*)[self::strong or self::b][normalize-space(.)='Druckausgabe:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:PublicationPlaceMention"
+      ],
+      "find": "(?<=Ort: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "PublicationYearExpression": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Jahr:']][ancestor::li[(* | p/*)[self::strong or self::b][normalize-space(.)='Druckausgabe:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:PublicationYearExpression"
+      ],
+      "find": "(?<=Jahr: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "BibliographicReference": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Angabe:']][ancestor::li[((* | p/*)[self::strong or self::b][normalize-space(.)='Nachweis:']) or ((* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:'])][1][(* | p/*)[self::strong or self::b][normalize-space(.)='Nachweis:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:BibliographicReference"
+      ],
+      "find": "(?<=Angabe: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "CrossReferenceText": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Angabe:']][ancestor::li[((* | p/*)[self::strong or self::b][normalize-space(.)='Nachweis:']) or ((* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:'])][1][(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CrossReferenceText"
+      ],
+      "find": "(?<=Angabe: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "CrossReferenceKind": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Typ:']][ancestor::li[(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CrossReferenceKind"
+      ],
+      "find": "(?<=Typ: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "CrossReferenceSourceName": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Ausgang:']][ancestor::li[(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CrossReferenceSourceName"
+      ],
+      "find": "(?<=Ausgang: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "CrossReferenceTargetName": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Ziel:']][ancestor::li[(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CrossReferenceTargetName"
+      ],
+      "find": "(?<=Ziel: )\\S(?:[\\s\\S]*\\S)?"
+    },
+    "CrossReferenceTargetNumber": {
+      "xpath": [
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' zotero-note ')]//li[not(ul or ol)][(* | p/*)[self::strong or self::b][normalize-space(.)='Nummer:']][ancestor::li[(* | p/*)[self::strong or self::b][normalize-space(.)='Verweis:']]]"
+      ],
+      "types": [
+        "Annotation",
+        "mic:CrossReferenceTargetNumber"
+      ],
+      "find": "(?<=Nummer: )\\S(?:[\\s\\S]*\\S)?"
+    }
+  },
+  "IGNORE": {
+    "xpath": [
+      "//head",
+      "//script",
+      "//style"
+    ],
+    "regex": []
+  },
+  "metadata": {
+    "dcterms:source": "Michelitsch, Anton. Kommentatoren zur Summa theologiae des hl. Thomas von Aquin. Thomistenschriften 3. Styria, 1924.",
+    "http://purl.org/dc/terms/description": {
+      "@value": "Automatically generated from a Semantic HTML annotation.",
+      "@language": "en"
+    },
+    "http://www.w3.org/ns/prov#wasAttributedTo": [
+      {
+        "@id": "https://data.scigma.de/resources/meta/projects/SCIGMA"
+      },
+      {
+        "@id": "https://data.scigma.de/resources/meta/users/551508"
+      }
+    ],
+    "http://www.w3.org/ns/prov#wasGeneratedBy": {
+      "@id": "https://data.scigma.de/resources/meta/activities/semantic-note-creation"
+    },
+    "http://purl.org/dc/terms/license": {
+      "@id": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "http://creativecommons.org/ns#license": {
+      "@id": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "https://schema.org/funding": {
+      "@id": "https://data.scigma.de/resources/meta/projects/SCIGMA"
+    },
+    "http://www.w3.org/ns/prov#wasDerivedFrom": {
+      "@id": "https://data.scigma.de/resources/groups/4929619/items/399DBZ6P"
+    }
+  }
+}
