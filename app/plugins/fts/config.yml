@@ -508,6 +508,11 @@ open-search:
                   - lowercase
                   - asciifolding
                   - latin_shingle_3_5
+            
+            normalizer:
+              lowercase_keyword:
+                type: custom
+                filter: [lowercase]
 
         mappings:
           dynamic: false
@@ -548,7 +553,7 @@ open-search:
             llm:
               type: object
               dynamic: true   
-            contexts: { type: keyword }     
+            contexts: { type: keyword, normalizer: lowercase_keyword }     
             concepts: # llm
               type: nested
               properties:
@@ -564,12 +569,14 @@ open-search:
                     keyword:
                       type: keyword
                       ignore_above: 256
+                      normalizer: lowercase_keyword
                 translation:
                   type: text
                   fields:
                     keyword:
                       type: keyword
                       ignore_above: 256
+                      normalizer: lowercase_keyword
                 evidence:
                   type: text
                 start:
@@ -602,6 +609,7 @@ open-search:
                 mapping:
                   type: keyword
                   ignore_above: 256
+                  normalizer: lowercase_keyword
 
   ingest_pipelines:
     ocr_meta_pipeline_v1:
