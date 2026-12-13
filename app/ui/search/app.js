@@ -37,6 +37,9 @@ const FACET_BLACKLIST = new Set([
   "concepts.start",
   "concepts.end",
   "meta.link_type",
+  "concepts_flat.start",
+  "concepts_flat.end",
+  "meta.parent_title",
 ]);
 
 const FACET_PRIORITY = [
