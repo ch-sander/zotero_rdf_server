@@ -12,7 +12,7 @@ from zotero_rdf_server.plugins.fts.export.export_data import (
     make_page_iri,
 )
 from zotero_rdf_server.rdf import load_rdf_from_spec, XSD_NS
-from zotero_rdf_server.utils import safeLiteral, safeNamedNode
+from zotero_rdf_server.utils import load_dict_like, safeLiteral, safeNamedNode
 
 
 RDF_JSON = NamedNode(
@@ -112,24 +112,22 @@ def make_page_rdf_data(
     return data
 
 
-class RdfNqGzipSink:
+class _NqGzipSink:
     """Append rendered RDF stores to one N-Quads gzip stream."""
 
     def __init__(
         self,
         path: str | Path,
         *,
-        spec: Mapping[str, Any],
         compresslevel: int = 6,
         append: bool = False,
     ) -> None:
         self.path = Path(path)
-        self.spec = spec
         self.compresslevel = compresslevel
         self.append = append
         self._output: BinaryIO | None = None
 
-    def __enter__(self) -> "RdfNqGzipSink":
+    def __enter__(self):
         self.path.parent.mkdir(
             parents=True,
             exist_ok=True,
@@ -152,31 +150,6 @@ class RdfNqGzipSink:
             self._output.close()
             self._output = None
 
-    def emit(
-        self,
-        *,
-        context: str,
-        data: Mapping[str, Any],
-        store: Store,
-        node_value: Any = None,
-        default_graph_uri: Any = None,
-    ) -> bool:
-        """Render one RDF context into an existing store."""
-        self._ensure_open()
-
-        return load_rdf_from_spec(
-            self.spec,
-            context=context,
-            data=data,
-            node_value=(
-                data
-                if node_value is None
-                else node_value
-            ),
-            store=store,
-            default_graph_uri=default_graph_uri,
-        )
-
     def dump(self, store: Store) -> None:
         """Append the complete store to the open N-Quads stream."""
         output = self._ensure_open()
@@ -189,16 +162,103 @@ class RdfNqGzipSink:
     def _ensure_open(self) -> BinaryIO:
         if self._output is None:
             raise RuntimeError(
-                "RdfNqGzipSink must be used "
-                "as a context manager"
+                f"{type(self).__name__} must be used as a context manager"
             )
 
         return self._output
 
 
+class RdfNqGzipSink(_NqGzipSink):
+    """Render item and page RDF from the configured spec."""
+
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        spec: Mapping[str, Any],
+        compresslevel: int = 6,
+        append: bool = False,
+    ) -> None:
+        super().__init__(path, compresslevel=compresslevel, append=append)
+        self.spec = spec
+
+    def emit(
+        self,
+        *,
+        context: str,
+        data: Mapping[str, Any],
+        store: Store,
+        node_value: Any = None,
+        default_graph_uri: Any = None,
+    ) -> bool:
+        self._ensure_open()
+        return load_rdf_from_spec(
+            self.spec,
+            context=context,
+            data=data,
+            node_value=data if node_value is None else node_value,
+            store=store,
+            default_graph_uri=default_graph_uri,
+        )
+
+
+def _jsonld_values(value: Any) -> Any:
+    """Treat model output as data, excluding JSON-LD keywords."""
+    if isinstance(value, Mapping):
+        return {
+            key: _jsonld_values(child)
+            for key, child in value.items()
+            if isinstance(key, str) and not key.startswith("@")
+        }
+    if isinstance(value, list):
+        return [_jsonld_values(child) for child in value]
+    return value
+
+
+class LlmRdfNqGzipSink(_NqGzipSink):
+    """Export page LLM fields using a JSON-LD context."""
+
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        context: str | Path | Mapping[str, Any],
+        compresslevel: int = 6,
+        append: bool = False,
+    ) -> None:
+        super().__init__(path, compresslevel=compresslevel, append=append)
+        mapping = load_dict_like(context, label="LLM JSON-LD context", verbose=False)
+        if isinstance(mapping, Mapping):
+            mapping = mapping.get("@context", mapping)
+        if not isinstance(mapping, Mapping) or not mapping:
+            raise ValueError("llm_rdf.context must resolve to a non-empty JSON-LD context mapping")
+        self.context = dict(mapping)
+
+    def emit_page(
+        self,
+        *,
+        page_iri: str,
+        llm_results: Mapping[str, Any],
+        store: Store,
+        graph_name: NamedNode,
+    ) -> None:
+        self._ensure_open()
+        if not llm_results:
+            return
+        document = _jsonld_values(llm_results)
+        document["@context"] = self.context
+        document["@id"] = page_iri
+        store.load(
+            input=json.dumps(document, ensure_ascii=False),
+            format=RdfFormat.JSON_LD,
+            to_graph=graph_name,
+        )
+
+
 __all__ = [
     "RDF_JSON",
     "RdfNqGzipSink",
+    "LlmRdfNqGzipSink",
     "make_item_data",
     "make_item_iri",
     "make_item_rdf_data",

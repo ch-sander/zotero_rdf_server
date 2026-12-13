@@ -383,7 +383,7 @@ def run_llm_tasks(
                 if record is not None:
                     llm_response = record.get("response")
                     used_cache = llm_response is not None
-                    logger.info("Used LLM cache for task=%s document=%s:%s", key[3], doc_id, sequence)
+                    logger.debug("Used LLM cache for task=%s document=%s:%s", key[3], doc_id, sequence)
             except (ValueError, KeyError, TypeError, AttributeError):
                 llm_response = None
                 used_cache = False
@@ -395,19 +395,16 @@ def run_llm_tasks(
                 # Cache-only indexing must work without importing any model SDK.
                 from .analysis.llm import llm, get_llm_config
                 get_llm_config.cache_clear()
-
                 llm_call_id = uuid.uuid4().hex[:12]
-
-                logger.info(
+                logger.debug(
                     "LLM START id=%s doc=%s page=%s task=%s",
                     llm_call_id, doc_id, sequence, llm_task_kwargs["task"],
                 )
-
                 try:
                     llm_response = llm(clean_ocr(text), llm_task_kwargs)
                 finally:
                     logger.info("LLM END id=%s", llm_call_id)
-
+                # llm_response = llm(clean_ocr(text), llm_task_kwargs)
                 logger.debug(
                     "Raw LLM response\nTask %s\nDocument %s:%s\n%s",
                     llm_task.get("task", "n/a"),
@@ -491,6 +488,9 @@ def run_llm_tasks(
     
     return llm_dict
 
+PageCallback = Callable[[int, str, dict], None]
+
+
 def page_docs(
     *,
     targets: Iterable[str],
@@ -501,6 +501,7 @@ def page_docs(
     meta: dict = {}, 
     vector_kwargs: dict | None = None,
     llm_kwargs: dict | None = None,
+    on_page: PageCallback | None = None,
     # config_path: str | None = None,
 ) -> Iterator[Dict[str, Any]]:
 
@@ -529,6 +530,9 @@ def page_docs(
                 sequence=sequence,
                 cache_state=llm_cache_state,
             )
+
+        if on_page is not None:
+            on_page(sequence, text, llm_dict)
 
         for index_name in targets:            
             source = {
@@ -691,7 +695,8 @@ def index_stream(
     meta: dict | None = None,
     doc: Any | None = None,
     vector_kwargs: dict | None = None,
-    llm_kwargs: dict | None = None
+    llm_kwargs: dict | None = None,
+    on_page: PageCallback | None = None,
 ) -> dict:
     logger.debug(f"OS index_stream started for {targets}...")
     # cfg_path = resolve_config_path(config_path)
@@ -731,6 +736,7 @@ def index_stream(
             meta=meta or {},
             vector_kwargs=vector_kwargs,
             llm_kwargs=llm_kwargs,
+            on_page=on_page,
         )
 
     # IMPORTANT: index=None so per-action _index is respected

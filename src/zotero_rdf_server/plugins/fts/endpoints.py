@@ -552,27 +552,48 @@ def ingest_route(
                             export_kwargs_x or {}
                         )
 
-                        rdf_x = export_kwargs_x.get("rdf")
-                        if rdf_x:
+                        # rdf_x = export_kwargs_x.get("rdf")
+                        # if rdf_x:
+                        #     output_dir = Path(rdf_x["output"])
+
+                        #     library_id = re.sub(
+                        #         r"[^A-Za-z0-9_.-]+",
+                        #         "_",
+                        #         str(lib.library_id),
+                        #     )
+
+                        #     pipeline_id = re.sub(
+                        #         r"[^A-Za-z0-9_.-]+",
+                        #         "_",
+                        #         str(pipe_id or f"pipeline-{n}"),
+                        #     )
+
+                        #     rdf_x["output"] = str(
+                        #         output_dir
+                        #         / f"{library_id}.{pipeline_id}.nq.gz"
+                        #     )
+                        for export_key in ("rdf", "llm_rdf"):
+                            rdf_x = export_kwargs_x.get(export_key)
+                            if not rdf_x or not rdf_x.get("output"):
+                                continue
+
                             output_dir = Path(rdf_x["output"])
+                            if export_key == "llm_rdf" and output_dir.name.endswith(".nq.gz"):
+                                continue
 
                             library_id = re.sub(
                                 r"[^A-Za-z0-9_.-]+",
                                 "_",
                                 str(lib.library_id),
                             )
-
                             pipeline_id = re.sub(
                                 r"[^A-Za-z0-9_.-]+",
                                 "_",
                                 str(pipe_id or f"pipeline-{n}"),
                             )
-
                             rdf_x["output"] = str(
-                                output_dir
-                                / f"{library_id}.{pipeline_id}.nq.gz"
-                            )
-                            
+                                output_dir / f"{export_key}-{library_id}.{pipeline_id}.nq.gz"
+                            )                            
                         reverse_x = reverse if reverse is not None else ncfg.get("reverse_results", False)
 
                         iter_pages_kwargs = source_kwargs if source_kwargs is not None else dict(pipeline_cfg.get("source_kwargs") or {})

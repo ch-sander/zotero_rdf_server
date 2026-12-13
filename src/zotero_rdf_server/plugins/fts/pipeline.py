@@ -50,6 +50,7 @@ def ingest_pipeline(
     llm_kwargs = dict(llm_kwargs or {})
     export_kwargs = dict(export_kwargs or {})
     rdf_kwargs = dict(export_kwargs.get("rdf") or {})
+    llm_rdf_kwargs = dict(export_kwargs.get("llm_rdf") or {})
     qlever_kwargs = dict(export_kwargs.get("qlever") or {})
     xml_kwargs = dict(export_kwargs.get("xml") or {})
     html_kwargs = dict(export_kwargs.get("html") or {})    
@@ -71,6 +72,7 @@ def ingest_pipeline(
         ),
     )
     rdf_enabled = bool(rdf_kwargs)
+    llm_rdf_enabled = bool(llm_rdf_kwargs)
     html_enabled = bool(html_kwargs)
     qlever_enabled = bool(qlever_kwargs)
     xml_enabled = bool(xml_kwargs)
@@ -102,11 +104,12 @@ def ingest_pipeline(
         else llm_kwargs.get("config_path")
     )
 
-    if rdf_enabled:
+    if rdf_enabled or llm_rdf_enabled:
         try:
 
-            from pyoxigraph import Store
+            from pyoxigraph import NamedNode, Store
             from .export.rdf_export import (
+                LlmRdfNqGzipSink,
                 RdfNqGzipSink,
                 make_item_rdf_data,
                 make_page_rdf_data,
@@ -114,6 +117,8 @@ def ingest_pipeline(
             from zotero_rdf_server.rdf import resolve_to_graph
             
         except ImportError:
+            if llm_rdf_enabled:
+                raise
             logger.exception("Import of RDF modules failed")
             rdf_enabled = False
             rdf_kwargs = {}
@@ -172,6 +177,32 @@ def ingest_pipeline(
         )
     else:
         rdf_context = nullcontext(None)
+
+    llm_shared_graph = None
+    if llm_rdf_enabled:
+        from zotero_rdf_server.config import EXPORT_DIRECTORY
+        from .export.export_data import make_page_iri
+
+        llm_rdf_output = llm_rdf_kwargs.get("output")
+        llm_context_source = llm_rdf_kwargs.get("context")
+        if not llm_rdf_output or not llm_context_source:
+            raise ValueError("export_kwargs['llm_rdf'] requires 'output' and 'context'")
+        llm_rdf_output = resolve_export_path(llm_rdf_output, base_dir=EXPORT_DIRECTORY)
+        if rdf_enabled and Path(llm_rdf_output).resolve() == Path(rdf_output).resolve():
+            raise ValueError("'rdf.output' and 'llm_rdf.output' must be different files")
+
+        llm_graph_iri = llm_rdf_kwargs.get("to_graph")
+        if llm_graph_iri not in (None, ""):
+            llm_shared_graph = NamedNode(llm_graph_iri)
+
+        llm_rdf_context = LlmRdfNqGzipSink(
+            llm_rdf_output,
+            context=llm_context_source,
+            compresslevel=int(llm_rdf_kwargs.get("compresslevel", 6)),
+            append=bool(llm_rdf_kwargs.get("append", False)),
+        )
+    else:
+        llm_rdf_context = nullcontext(None)
 
     if qlever_enabled:
         logger.info("QLever TSV export is enabled!\n")
@@ -270,45 +301,54 @@ def ingest_pipeline(
 
     def prepare_rdf_item(
         rdf_sink,
+        llm_rdf_sink,
         obj,
-        export_item_data=None,
+        export_item_data,
     ):
-        """Create one item store, emit item RDF and return graph bindings."""
-        if rdf_sink is None:
-            return None, None
-
-        export_item_data = export_item_data or make_item_data(
-            obj,
-            base_iri=base_iri,
-        )
+        """Prepare separate RDF stores and their shared page callback."""
+        if rdf_sink is None and llm_rdf_sink is None:
+            return None, None, None
 
         item_iri = export_item_data["item_iri"]
-        item_data = make_item_rdf_data(
-            export_item_data
-        )
-
-        graph_spec = rdf_kwargs.get("to_graph")
-
-        if graph_spec in (None, ""):
-            default_graph_uri = f"{item_iri}#graph"
-        else:
-            default_graph_uri = resolve_to_graph(
-                graph_spec,
+        item_store = Store() if rdf_sink is not None else None
+        llm_store = Store() if llm_rdf_sink is not None else None
+        llm_graph = llm_shared_graph
+        if llm_store is not None and llm_graph is None:
+            llm_graph = NamedNode(f"{item_iri}#llm")
+        default_graph_uri = None
+        if rdf_sink is not None:
+            item_data = make_item_rdf_data(export_item_data)
+            graph_spec = rdf_kwargs.get("to_graph")
+            if graph_spec in (None, ""):
+                default_graph_uri = f"{item_iri}#graph"
+            else:
+                default_graph_uri = resolve_to_graph(graph_spec, data=item_data, node=obj)
+            rdf_sink.emit(
+                context="item",
                 data=item_data,
-                node=obj,
+                node_value=obj,
+                store=item_store,
+                default_graph_uri=default_graph_uri,
             )
 
-        item_store = Store()
+        def emit_rdf_page(sequence: int, text: str, llm_results: dict) -> None:
+            if rdf_sink is not None:
+                rdf_sink.emit(
+                    context="page",
+                    data=make_page_rdf_data(export_item_data, page_no=sequence, text=text),
+                    node_value={"page": sequence, "text": text},
+                    store=item_store,
+                    default_graph_uri=default_graph_uri,
+                )
+            if llm_rdf_sink is not None and llm_results:
+                llm_rdf_sink.emit_page(
+                    page_iri=make_page_iri(item_iri, sequence),
+                    llm_results=llm_results,
+                    store=llm_store,
+                    graph_name=llm_graph,
+                )
 
-        rdf_sink.emit(
-            context="item",
-            data=item_data,
-            node_value=obj,
-            store=item_store,
-            default_graph_uri=default_graph_uri,
-        )
-
-        return item_store, default_graph_uri
+        return item_store, llm_store, emit_rdf_page
     
     def dump_rdf_item(rdf_sink, item_store):
         if rdf_sink is not None and item_store is not None:
@@ -344,6 +384,7 @@ def ingest_pipeline(
         and not ingest
         and not stats_enabled
         and not rdf_enabled
+        and not llm_rdf_enabled
         and not qlever_enabled
         and not xml_enabled
         and not html_enabled
@@ -364,6 +405,15 @@ def ingest_pipeline(
     use_llm = bool(isinstance(llm_kwargs, dict) and llm_kwargs.get("tasks"))
     if use_llm:
         logger.info("LLM tasks: %s", "cache only" if llm_kwargs.get("enabled", True) is False else "enabled")
+
+    def should_replay_llm_pages(item: dict, text: str) -> bool:
+        return (
+            use_llm
+            and llm_kwargs.get("enabled") is False
+            and not from_source
+            and not text
+            and "_idx" not in item
+        )
 
     make_pages_fn = None
     client = None
@@ -493,9 +543,6 @@ def ingest_pipeline(
             doc_id: str,
             stats: dict,
             *,
-            rdf_sink=None,
-            rdf_store=None,
-            rdf_default_graph=None,
             qlever_sink=None,
             xml_sink=None,
             html_sink=None,
@@ -513,6 +560,7 @@ def ingest_pipeline(
                         yield_result=(
                             ingest
                             or rdf_enabled
+                            or llm_rdf_enabled
                             or qlever_enabled
                             or xml_enabled
                             or html_enabled
@@ -528,22 +576,6 @@ def ingest_pipeline(
                             page_no=page_no,
                             text=text,
                         )
-
-                        if rdf_sink is not None and rdf_store is not None:
-                            rdf_page_data = make_page_rdf_data(
-                                export_page_data,
-                            )
-
-                            rdf_sink.emit(
-                                context="page",
-                                data=rdf_page_data,
-                                node_value={
-                                    "page": page_no,
-                                    "text": text,
-                                },
-                                store=rdf_store,
-                                default_graph_uri=rdf_default_graph,
-                            )
 
                         if qlever_sink is not None:
                             qlever_sink.emit(
@@ -584,6 +616,7 @@ def ingest_pipeline(
 
         with (
             rdf_context as rdf_sink,
+            llm_rdf_context as llm_rdf_sink,
             qlever_context as qlever_sink,
             xml_context as xml_sink,
             html_context as html_sink,
@@ -615,8 +648,9 @@ def ingest_pipeline(
                 )
 
                 try:
-                    item_store, default_graph_uri = prepare_rdf_item(
+                    item_store, llm_store, emit_rdf_page = prepare_rdf_item(
                         rdf_sink,
+                        llm_rdf_sink,
                         obj,
                         export_item_data=export_item_data,
                     )
@@ -634,23 +668,28 @@ def ingest_pipeline(
 
                     pages = []
 
-                    if from_source:
-                        if not input_:
-                            raise ValueError(
-                                "from_source=true requires '_input' in each item"
+                    replay_cache = llm_rdf_enabled and should_replay_llm_pages(obj, text)
+                    if from_source or replay_cache:
+                        if replay_cache:
+                            page_iter = iter_cached_llm_pages(
+                                doc_id=doc_id,
+                                llm_kwargs=llm_kwargs,
                             )
+                        else:
+                            if not input_:
+                                raise ValueError(
+                                    "from_source=true requires '_input' in each item"
+                                )
+                            page_iter = make_pages_fn(
+                                doc_id or "",
+                                stats,
+                                qlever_sink=qlever_sink,
+                                xml_sink=xml_sink,
+                                html_sink=html_sink,
+                                export_item_data=export_item_data,
+                            )(input_)
 
-                        for page_no, page_text in make_pages_fn(
-                            doc_id or "",
-                            stats,
-                            rdf_sink=rdf_sink,
-                            rdf_store=item_store,
-                            rdf_default_graph=default_graph_uri,
-                            qlever_sink=qlever_sink,
-                            xml_sink=xml_sink,
-                            html_sink=html_sink,
-                            export_item_data=export_item_data,
-                        )(input_):
+                        for page_no, page_text in page_iter:
                             result_page = {
                                 "page": page_no,
                                 "text": page_text,
@@ -664,14 +703,19 @@ def ingest_pipeline(
                                 logger.debug(vector_doc)
                                 result_page["vector"] = vector_doc
 
+                            llm_dict = {}
                             if use_llm:
-                                result_page.update(run_llm_tasks(
+                                llm_dict = run_llm_tasks(
                                     text=page_text,
                                     doc_id=doc_id,
                                     sequence=page_no,
                                     llm_kwargs=llm_kwargs,
                                     cache_state=llm_cache_state,
-                                ))
+                                )
+                                result_page.update(llm_dict)
+
+                            if emit_rdf_page is not None:
+                                emit_rdf_page(page_no, page_text, llm_dict)
 
                             pages.append(result_page)
 
@@ -681,22 +725,6 @@ def ingest_pipeline(
                             page_no=sequence,
                             text=text,
                         )
-                        if rdf_sink is not None and item_store is not None:
-                            rdf_page_data = make_page_rdf_data(
-                                export_page_data,
-                            )
-
-                            rdf_sink.emit(
-                                context="page",
-                                data=rdf_page_data,
-                                node_value={
-                                    "page": sequence,
-                                    "text": text,
-                                },
-                                store=item_store,
-                                default_graph_uri=default_graph_uri,
-                            )
-
                         if qlever_sink is not None:
                             qlever_sink.emit(
                                 text=export_page_data["text"],
@@ -725,16 +753,20 @@ def ingest_pipeline(
                         })
                         stats["pages_emitted"] = 1
 
-                    if use_llm and not from_source:
-                        llm_dict = run_llm_tasks(
-                            text=text,
-                            doc_id=doc_id,
-                            sequence=sequence,
-                            llm_kwargs=llm_kwargs,
-                            cache_state=llm_cache_state,
-                        )
+                    if not (from_source or replay_cache):
+                        llm_dict = {}
+                        if use_llm:
+                            llm_dict = run_llm_tasks(
+                                text=text,
+                                doc_id=doc_id,
+                                sequence=sequence,
+                                llm_kwargs=llm_kwargs,
+                                cache_state=llm_cache_state,
+                            )
                         if pages:
                             pages[-1].update(llm_dict)
+                        if emit_rdf_page is not None and (text != "" or (llm_rdf_enabled and llm_dict)):
+                            emit_rdf_page(sequence, text, llm_dict)
 
                     if qlever_sink is not None:
                         logger.info(
@@ -744,6 +776,7 @@ def ingest_pipeline(
                             stats["pages_emitted"],
                         )
                     dump_rdf_item(rdf_sink, item_store)
+                    dump_rdf_item(llm_rdf_sink, llm_store)
                     if xml_sink is not None:
                         xml_sink.emit_footer(export_item_data)
                     if html_sink is not None:
@@ -762,6 +795,7 @@ def ingest_pipeline(
                         "ingest": False,
                         "rdf": rdf_enabled,
                         "rdf_output": rdf_kwargs.get("output"),
+                        "llm_rdf_output": llm_rdf_kwargs.get("output"),
                         "qlever": qlever_enabled,
                         "xml": xml_enabled,
                         "xml_output": xml_kwargs.get("output"),
@@ -783,6 +817,7 @@ def ingest_pipeline(
                     "ingest": False,
                     "rdf": rdf_enabled,
                     "rdf_output": rdf_kwargs.get("output"),
+                    "llm_rdf_output": llm_rdf_kwargs.get("output"),
                     "qlever": qlever_enabled,
                     "xml": xml_enabled,
                     "xml_output": xml_kwargs.get("output"),
@@ -826,6 +861,7 @@ def ingest_pipeline(
 
     with (
         rdf_context as rdf_sink,
+        llm_rdf_context as llm_rdf_sink,
         qlever_context as qlever_sink,
         xml_context as xml_sink,
         html_context as html_sink,
@@ -856,16 +892,15 @@ def ingest_pipeline(
                 from_source,
             )
 
-            item_store = None
-            default_graph_uri = None
             export_item_data = make_item_data(
                 obj,
                 base_iri=base_iri,
             )
 
             try:
-                item_store, default_graph_uri = prepare_rdf_item(
+                item_store, llm_store, emit_rdf_page = prepare_rdf_item(
                     rdf_sink,
+                    llm_rdf_sink,
                     obj,
                     export_item_data=export_item_data,
                 )
@@ -882,10 +917,7 @@ def ingest_pipeline(
                         node_value=obj,
                     )
 
-                replay_cache = (
-                    use_llm and llm_kwargs.get("enabled", True) is False
-                    and not from_source and not text and "_idx" not in obj
-                )
+                replay_cache = should_replay_llm_pages(obj, text)
                 if from_source or replay_cache:
                     if from_source and not input_:
                         logger.error(
@@ -905,9 +937,6 @@ def ingest_pipeline(
                         )) if replay_cache else make_pages_fn(
                             doc_id or "",
                             stats,
-                            rdf_sink=rdf_sink,
-                            rdf_store=item_store,
-                            rdf_default_graph=default_graph_uri,
                             qlever_sink=qlever_sink,
                             xml_sink=xml_sink,
                             html_sink=html_sink,
@@ -917,6 +946,7 @@ def ingest_pipeline(
                         meta=meta,
                         vector_kwargs=vector,
                         llm_kwargs=llm_kwargs,
+                        on_page=emit_rdf_page if (not replay_cache or llm_rdf_enabled) else None,
                     )
 
                     digest["from_source"] = from_source
@@ -947,21 +977,6 @@ def ingest_pipeline(
                             page_no=sequence,
                             text=text,
                         )
-
-                        if rdf_sink is not None and item_store is not None:
-                            rdf_page_data = make_page_rdf_data(
-                                export_page_data,
-                            )
-                            rdf_sink.emit(
-                                context="page",
-                                data=rdf_page_data,
-                                node_value={
-                                    "page": sequence,
-                                    "text": text,
-                                },
-                                store=item_store,
-                                default_graph_uri=default_graph_uri,
-                            )
 
                         if qlever_sink is not None:
                             qlever_sink.emit(
@@ -994,13 +1009,17 @@ def ingest_pipeline(
                         )
                         d["vector"] = vector_doc
 
+                    llm_dict = {}
                     if use_llm:
-                        d.update(run_llm_tasks(
+                        llm_dict = run_llm_tasks(
                             text=text,
                             doc_id=doc_id,
                             sequence=sequence,
                             llm_kwargs=llm_kwargs,
-                        ))
+                        )
+                        d.update(llm_dict)
+                    if emit_rdf_page is not None and (text != "" or (llm_rdf_enabled and llm_dict)):
+                        emit_rdf_page(sequence, text, llm_dict)
 
                     digest = index_stream(
                         client=client,
@@ -1015,6 +1034,7 @@ def ingest_pipeline(
                     digest["ocr_pages"] = stats["pages_emitted"]
 
                 dump_rdf_item(rdf_sink, item_store)
+                dump_rdf_item(llm_rdf_sink, llm_store)
                 if xml_sink is not None:
                     xml_sink.emit_footer(export_item_data)
                 if qlever_sink is not None:
@@ -1033,6 +1053,7 @@ def ingest_pipeline(
                 digest["llm"] = bool(use_llm)
                 digest["rdf"] = rdf_enabled
                 digest["rdf_output"] = rdf_kwargs.get("output")
+                digest["llm_rdf_output"] = llm_rdf_kwargs.get("output")
                 digest["qlever"] = qlever_enabled
                 digest["xml"] = xml_enabled
                 digest["xml_output"] = xml_kwargs.get("output")
@@ -1052,6 +1073,7 @@ def ingest_pipeline(
                     "ingest": True,
                     "rdf": rdf_enabled,
                     "rdf_output": rdf_kwargs.get("output"),
+                    "llm_rdf_output": llm_rdf_kwargs.get("output"),
                     "qlever": qlever_enabled,
                     "xml": xml_enabled,
                     "xml_output": xml_kwargs.get("output"),
