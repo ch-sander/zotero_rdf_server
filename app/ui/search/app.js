@@ -1,5 +1,6 @@
 const OPENSEARCH_HOST = "/plugin/fts/proxy/search";
 const IS_PRODUCTION = window.location.hostname === "app.scigma.de";
+const searchParams = new URLSearchParams(window.location.search);
 
 document.documentElement.classList.toggle(
   "scigma-production",
@@ -14,7 +15,7 @@ const DEFAULT_INDEX_NAME = "scigma-main-corpus";
 let searchInstance = null;
 let initVersion = 0;
 let useMlt = false;
-let useLucene = false;
+let useLucene = searchParams.has("lucene");
 let activeIndexName = IS_PRODUCTION
   ? DEFAULT_INDEX_NAME
   : localStorage.getItem("ocrSearchIndex") || DEFAULT_INDEX_NAME;
@@ -156,6 +157,23 @@ async function loadMapping(indexName = activeIndexName) {
     throw new Error(`Failed to load mapping: ${res.status} ${res.statusText}`);
   }
   return res.json();
+}
+
+async function loadLuceneRewrite(url, payload) {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(`HTTP ${res.status}: ${error.detail || res.statusText}`);
+    }
+    return await res.json();
+  } catch (error) {
+    return { error: error.message };
+  }
 }
 
 function createFacetContainers(facets) {
@@ -529,7 +547,7 @@ async function init(indexName = activeIndexName) {
         if (useLucene) {
           return [{
             query_string: {
-              query: q,
+              query,
               default_field: "text",
               default_operator: "AND",
               lenient: false,
@@ -650,10 +668,23 @@ async function init(indexName = activeIndexName) {
     const requestTarget = `POST ${OPENSEARCH_HOST}/_msearch`;
     function recordBodies(requests, label) {
       const parts = requests.map(({ indexName, body }) => ({ indexName, body }));
-      const entries = parts.map((part, i) => {
+      const entries = [];
+      const rewrites = new Map();
+      for (const [i, { indexName, body }] of parts.entries()) {
         const number = parts.length > 1 ? ` (${i + 1}/${parts.length})` : "";
-        return LibraryWorkspace.record(`${label} · ${part.indexName}${number}`, requestTarget, part.body);
-      });
+        const name = `${label} · ${indexName}${number}`;
+        const original = LibraryWorkspace.record(name, requestTarget, body);
+        entries.push(original);
+
+        const url = `${OPENSEARCH_HOST}/${encodeURIComponent(indexName)}/_validate/query`;
+        const payload = JSON.stringify({ query: body.query ?? { match_all: {} } });
+        const key = `${url}\n${payload}`;
+        if (!rewrites.has(key)) rewrites.set(key, loadLuceneRewrite(url, payload));
+        // A late response belongs to this batch, even if a different search is now visible.
+        rewrites.get(key).then(result => {
+          entries.push(LibraryWorkspace.record(`${name} · Lucene rewrite (#${original.sequence})`, `POST ${url}`, result));
+        });
+      }
       // Searchkit sends an index header and a query body per line pair, including the final newline.
       // Only build the copyable wire representation when someone selects it.
       entries.push(LibraryWorkspace.record(`${label} · full request (NDJSON)`, requestTarget, () =>
@@ -708,8 +739,7 @@ async function init(indexName = activeIndexName) {
       }
     };
 
-    const params = new URLSearchParams(window.location.search);
-    const initialQuery = params.get("q") || "";
+    const initialQuery = searchParams.get("lucene") ?? searchParams.get("q") ?? "";
 
     const search = instantsearch({
       indexName,

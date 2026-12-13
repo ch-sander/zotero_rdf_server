@@ -3088,6 +3088,20 @@ async def get_mapping(index: str):
     client = get_os_client()
     return client.indices.get_mapping(index=index)
 
+@open_router.post("/proxy/search/{index}/_validate/query", tags=["Proxy"])
+def validate_search_query(index: str, query: dict = Body(..., embed=True)):
+    from .db import get_os_client
+    from opensearchpy.exceptions import TransportError
+
+    try:
+        return get_os_client().indices.validate_query(
+            index=index, body={"query": query},
+            explain=True, rewrite=True, all_shards=True,
+        )
+    except TransportError as exc:
+        status_code = exc.status_code if isinstance(exc.status_code, int) else 502
+        raise HTTPException(status_code, detail=str(exc.error)) from exc
+    
 @open_router.post("/proxy/search/_msearch", tags=["Proxy"])
 async def msearch(request: Request):
     body = await request.body()
