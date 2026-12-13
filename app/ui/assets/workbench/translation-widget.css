@@ -1,0 +1,73 @@
+.wk-home-page .wk-masthead > :first-child,
+.wk-home-page .wk-masthead > .wk-home-search-frame {
+  align-self: start;
+}
+
+.wk-home-search-frame {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+
+.wk-home-search-frame .wk-home-search {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wk-home-search-frame .wk-home-search .wk-search-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(6.5rem, 24%, 8rem);
+  align-items: stretch;
+  gap: 0;
+}
+
+.wk-home-search-frame .wk-search-controls > :is(input, button) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  margin: 0;
+}
+
+.wk-home-search-frame > .wk-translation-widget {
+  border-block-start: 1px solid var(--wk-line, #dce5eb);
+  margin-block-start: 0.6rem;
+  padding-block-start: 0.45rem;
+}
+
+.wk-translation-widget[hidden],
+.wk-translation-widget [hidden],
+.wk-translation-status:empty {
+  display: none !important;
+}
+
+.wk-translation-widget > summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.wk-home-search-frame .wk-translation-controls {
+  margin-block-start: 0.5rem;
+}
+
+.wk-translation-status {
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+}
+
+.wk-translation-status[data-error] { color: #962e2e; }
+
+.wk-translation-cloud .analytics-chart {
+  min-width: 0;
+  width: 100%;
+  height: clamp(8rem, 32vw, 12rem);
+}
+
+.wk-translation-cloud .analytics-word-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

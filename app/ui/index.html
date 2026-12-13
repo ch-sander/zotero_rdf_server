@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zotero RDF Server Workbench</title>
   <link rel="stylesheet" href="./assets/workbench/workspace.css">
+  <link rel="stylesheet" href="./assets/workbench/translation-widget.css">
   <script src="./assets/workbench/workspace.js" defer></script>
   <script src="./partials/load-partials.js" defer></script>
+  <script type="module" src="./assets/workbench/translation-widget.js"></script>
 </head>
 <body class="wk-page wk-home">
   <a class="wk-skip" href="#workspace-main">Skip to content</a>
@@ -30,13 +32,28 @@
         <h1>Zotero RDF Server <span>Workbench</span></h1>
         <p>Search OCR text in OpenSearch. Query Zotero metadata and relationships in the RDF graph using SPARQL.</p>
       </div>
-      <form class="wk-home-search" action="./search/" method="get" role="search">
-        <label for="corpus-query">Search the full-text index</label>
-        <div class="wk-search-controls">
-          <input type="search" name="q" id="corpus-query" placeholder="Enter a word or phrase">
-          <button class="wk-button wk-primary" type="submit">Search</button>
-        </div>
-      </form>
+      <section class="wk-panel wk-home-search-frame" aria-label="Search the corpus">
+        <form class="wk-home-search" action="./search/" method="get" role="search">
+          <label for="corpus-query">Search the full-text index</label>
+          <div class="wk-search-controls">
+            <input type="search" name="q" id="corpus-query" placeholder="Enter a word or phrase">
+            <button class="wk-button wk-primary" type="submit">Search</button>
+          </div>
+        </form>
+
+        <!-- Set data-enabled to false to hide the widget for all visitors. -->
+        <details id="translation-widget" class="wk-translation-widget" data-enabled="true" hidden>
+          <summary>Explore translations</summary>
+          <form class="wk-home-search wk-translation-controls" role="search" aria-label="Explore translations">
+            <div class="wk-search-controls">
+              <input type="search" name="q" id="translation-query" aria-label="Search translation space" placeholder="Enter some keyword..." autocomplete="off">
+              <button class="wk-button wk-primary" type="submit">Explore</button>
+            </div>
+          </form>
+          <p class="wk-translation-status" role="status"></p>
+          <div class="wk-translation-cloud" hidden></div>
+        </details>
+      </section>
     </header>
 
     <section class="wk-directory wk-matrix" aria-label="Research practices, data and tools">
@@ -103,9 +120,10 @@
         <dl><dt>Data</dt><dd><strong class="data-source">RDF graph · SPARQL</strong> Statements about a resource, including its properties and links from other resources.</dd></dl>
         <dl><dt>Tools &amp; packages</dt><dd>
           <a class="tool-link" href="./browse/" data-rdf-tool="browse">Ontology &amp; resource browser <span aria-hidden="true">→</span></a>
-          <p class="packages">SPARQL graph store · <a href="https://github.com/oxigraph/oxigraph" target="_blank" rel="noopener">Oxigraph</a> / <a href="https://github.com/ad-freiburg/qlever" target="_blank" rel="noopener">QLever</a></p>
+          <p class="packages"><a href="https://github.com/oxigraph/oxigraph" target="_blank" rel="noopener">Oxigraph</a> / <a href="https://github.com/ad-freiburg/qlever" target="_blank" rel="noopener">QLever</a></p>
           <details><summary>Service details</summary>
-              <div>SPARQL endpoint <code>/sparql/query</code></div>
+              <div>SPARQL graph store · <a href="https://github.com/oxigraph/oxigraph" target="_blank" rel="noopener">Oxigraph</a> / <a href="https://github.com/ad-freiburg/qlever" target="_blank" rel="noopener">QLever</a></div>
+              <div>Ontology <code>/ontology/ttl</code></div>
           </details>
         </dd></dl>
       </article>
