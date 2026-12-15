@@ -1,6 +1,10 @@
 .ocr .search-panel { display:grid; grid-template-columns: minmax(12rem, 17rem) minmax(0,1fr); align-items:end; gap:1.3rem; }
 .ocr .index-field { align-self:start; }
 .ocr .index-field select { min-height:2.85rem; }
+#lemma-lookup { grid-column:1 / -1; border-top:1px solid var(--wk-stroke); padding-top:.7rem; }
+.lemma-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.8rem; margin-top:.8rem; }
+#lemma-status { font-size:.82rem; color:var(--wk-muted); }
+#lemma-list { display:flex; flex-wrap:wrap; gap:.45rem 1rem; padding:0; list-style:none; overflow-wrap:anywhere; }
 .search-mode-label { display:flex; align-items:center; gap:.45rem; width:fit-content; margin-bottom:.35rem; font-size:.81rem; color:var(--wk-muted); }
 .search-mode-label input { accent-color:var(--wk-blue); }
 .ocr .ais-SearchBox-form { box-shadow:none; background:white; }

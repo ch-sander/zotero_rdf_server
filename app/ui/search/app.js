@@ -396,20 +396,19 @@ function initSearchMode(search, initialQuery) {
       : "Search similar text";
   };
 
-  const switchMode = (mode, checked) => {
-    const query = (useMlt || useLucene)
-      ? textarea.value
-      : search.helper.state.query || "";
-
-    useMlt = mode === "mlt" && checked;
-    useLucene = mode === "lucene" && checked;
+  const switchMode = (mode, selectedQuery) => {
+    const currentMode = useLucene ? "lucene" : useMlt ? "mlt" : "term";
+    const currentQuery = currentMode === "term" ? search.helper.state.query : textarea.value;
+    const query = selectedQuery ?? currentQuery ?? "";
+    if (mode !== currentMode) search.helper.clearCache();
+    useMlt = mode === "mlt";
+    useLucene = mode === "lucene";
 
     textarea.value = query;
 
     updateMode();
 
     search.helper
-      .clearCache()
       .setQuery(query)
       .setPage(0)
       .search();
@@ -425,12 +424,19 @@ function initSearchMode(search, initialQuery) {
   updateMode();
 
   mltToggle.addEventListener("change", () => {
-    switchMode("mlt", mltToggle.checked);
+    switchMode(mltToggle.checked ? "mlt" : "term");
   });
 
   luceneToggle.addEventListener("change", () => {
-    switchMode("lucene", luceneToggle.checked);
+    switchMode(luceneToggle.checked ? "lucene" : "term");
   });
+
+  document.getElementById("lemma-list").onclick = (event) => {
+    const link = event.target.closest("a");
+    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    switchMode("term", link.textContent);
+  };
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -506,6 +512,7 @@ function initSearchMode_old(search, initialQuery) {
 
 async function init(indexName = activeIndexName) {
   const version = ++initVersion;
+  document.getElementById("lemma-list").onclick = null;
   LibraryWorkspace.setCurrent([]);
   try {
     activeIndexName = indexName;

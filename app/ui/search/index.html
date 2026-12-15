@@ -13,6 +13,7 @@
   <script src="instantsearch.js" defer></script>
   <script src="searchkit.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="lexicon.js" defer></script>
   <script src="../partials/load-partials.js" defer></script>
 </head>
 <body class="wk-page">
@@ -48,6 +49,24 @@
         </select>
       </label>
       <div id="searchbox" aria-label="Search terms"></div>
+      <details id="lemma-lookup">
+        <summary>Search a lemma from a concept scheme</summary>
+        <div class="lemma-fields">
+          <label class="wk-field">Concept scheme
+            <select id="lemma-scheme" disabled></select>
+          </label>
+          <label class="wk-field">Lemma starts with
+            <input id="lemma-prefix" type="search" disabled>
+          </label>
+        </div>
+        <p id="lemma-status" role="status"></p>
+        <ul id="lemma-list" aria-label="Latin lemmas"></ul>
+        <div id="lemma-pages" hidden>
+          <button type="button" class="wk-button" id="lemma-prev">Previous</button>
+          <button type="button" class="wk-button" id="lemma-next">Next</button>
+        </div>
+        <button type="button" class="wk-button" id="lemma-retry" hidden>Retry</button>
+      </details>
     </section>
     <div class="search-layout">
       <aside class="wk-panel facets" aria-label="Search filters">
