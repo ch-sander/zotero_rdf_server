@@ -946,6 +946,22 @@
         }
       }
     },
+    "/debug/threads": {
+      "get": {
+        "summary": "Thread Status",
+        "operationId": "thread_status_debug_threads_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/logs": {
       "get": {
         "tags": [
@@ -2399,6 +2415,47 @@
         }
       }
     },
+    "/plugin/fts/llm-view": {
+      "post": {
+        "tags": [
+          "Plugin",
+          "Fts",
+          "Viewer"
+        ],
+        "summary": "Run a configured LLM task on the current viewer text",
+        "operationId": "llm_view_plugin_fts_llm_view_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_llm_view_plugin_fts_llm_view_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/plugin/fts/save-view/{os_doc_id}": {
       "post": {
         "tags": [
@@ -2451,20 +2508,22 @@
         }
       }
     },
-    "/plugin/fts/proxy/ollama": {
+    "/plugin/fts/proxy/llm": {
       "post": {
         "tags": [
           "Plugin",
           "Fts",
           "Proxy"
         ],
-        "summary": "Ollama Proxy",
-        "operationId": "ollama_proxy_plugin_fts_proxy_ollama_post",
+        "summary": "Llm Proxy",
+        "operationId": "llm_proxy_plugin_fts_proxy_llm_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Body_ollama_proxy_plugin_fts_proxy_ollama_post"
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Payload"
               }
             }
           },
@@ -3186,10 +3245,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z",
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
               "title": "Ingest To"
             },
-            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z"
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
           },
           {
             "name": "perform_analysis",
@@ -4158,10 +4217,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z",
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
               "title": "Ingest To"
             },
-            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z"
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
           },
           {
             "name": "format",
@@ -4237,6 +4296,826 @@
               "title": "Header Kv"
             },
             "description": "Repeatable key:value pairs. Example: header_kv=createdBy:Zotero RDF&header_kv=job:123"
+          },
+          {
+            "name": "agg_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true.",
+              "title": "Agg Field"
+            },
+            "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true."
+          },
+          {
+            "name": "agg_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AggMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aggregation mode: terms or significant_text.",
+              "title": "Agg Mode"
+            },
+            "description": "Aggregation mode: terms or significant_text."
+          },
+          {
+            "name": "agg_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of buckets/terms to return.",
+              "default": 10,
+              "title": "Agg Size"
+            },
+            "description": "Number of buckets/terms to return."
+          },
+          {
+            "name": "agg_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_size for terms/significant_text.",
+              "title": "Agg Shard Size"
+            },
+            "description": "Optional shard_size for terms/significant_text."
+          },
+          {
+            "name": "agg_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional min_doc_count.",
+              "title": "Agg Min Doc Count"
+            },
+            "description": "Optional min_doc_count."
+          },
+          {
+            "name": "agg_shard_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_min_doc_count for significant_text.",
+              "title": "Agg Shard Min Doc Count"
+            },
+            "description": "Optional shard_min_doc_count for significant_text."
+          },
+          {
+            "name": "agg_sampler_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional sampler shard_size. If set, wraps aggregation in sampler.",
+              "title": "Agg Sampler Shard Size"
+            },
+            "description": "Optional sampler shard_size. If set, wraps aggregation in sampler."
+          },
+          {
+            "name": "perform_analysis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Perform NLP analysis on hits.",
+              "default": false,
+              "title": "Perform Analysis"
+            },
+            "description": "Perform NLP analysis on hits."
+          },
+          {
+            "name": "analyze_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field.",
+              "title": "Analyze Field"
+            },
+            "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field."
+          },
+          {
+            "name": "analysis_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "index_documents",
+                "hits_documents",
+                "both"
+              ],
+              "type": "string",
+              "description": "TF-IDF mode: index_documents, hits_documents, or both.",
+              "default": "both",
+              "title": "Analysis Mode"
+            },
+            "description": "TF-IDF mode: index_documents, hits_documents, or both."
+          },
+          {
+            "name": "analyze_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Number of top TF-IDF terms per hit.",
+              "default": 5,
+              "title": "Analyze Top Terms"
+            },
+            "description": "Number of top TF-IDF terms per hit."
+          },
+          {
+            "name": "analyze_min_token_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Minimum token length.",
+              "default": 4,
+              "title": "Analyze Min Token Length"
+            },
+            "description": "Minimum token length."
+          },
+          {
+            "name": "analyze_max_tokens_per_doc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 0,
+              "description": "Maximum number of tokens per document. 0 means unlimited.",
+              "default": 0,
+              "title": "Analyze Max Tokens Per Doc"
+            },
+            "description": "Maximum number of tokens per document. 0 means unlimited."
+          },
+          {
+            "name": "analyze_use_char_ngrams",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Use character n-grams instead of word tokens.",
+              "default": true,
+              "title": "Analyze Use Char Ngrams"
+            },
+            "description": "Use character n-grams instead of word tokens."
+          },
+          {
+            "name": "analyze_char_ngram_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Min n for char n-grams.",
+              "default": 3,
+              "title": "Analyze Char Ngram Min"
+            },
+            "description": "Min n for char n-grams."
+          },
+          {
+            "name": "analyze_char_ngram_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Max n for char n-grams.",
+              "default": 5,
+              "title": "Analyze Char Ngram Max"
+            },
+            "description": "Max n for char n-grams."
+          },
+          {
+            "name": "analyze_tfidf_max_features",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Max TF-IDF features.",
+              "title": "Analyze Tfidf Max Features"
+            },
+            "description": "Max TF-IDF features."
+          },
+          {
+            "name": "analyze_tfidf_min_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Min document frequency.",
+              "default": 1,
+              "title": "Analyze Tfidf Min Df"
+            },
+            "description": "Min document frequency."
+          },
+          {
+            "name": "analyze_tfidf_max_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "description": "Maximum fraction of documents in which a term may appear for TF-IDF.",
+              "default": 1.0,
+              "title": "Analyze Tfidf Max Df"
+            },
+            "description": "Maximum fraction of documents in which a term may appear for TF-IDF."
+          },
+          {
+            "name": "cluster_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cluster hits based on analysis vectors.",
+              "default": false,
+              "title": "Cluster Enabled"
+            },
+            "description": "Cluster hits based on analysis vectors."
+          },
+          {
+            "name": "cluster_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Requested number of clusters for KMeans.",
+              "default": 5,
+              "title": "Cluster Count"
+            },
+            "description": "Requested number of clusters for KMeans."
+          },
+          {
+            "name": "cluster_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for clustering.",
+              "default": "hits_documents",
+              "title": "Cluster Source"
+            },
+            "description": "Which analysis branch to use for clustering."
+          },
+          {
+            "name": "cluster_label_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for cluster labels.",
+              "default": "hits_documents",
+              "title": "Cluster Label Source"
+            },
+            "description": "Which analysis branch to use for cluster labels."
+          },
+          {
+            "name": "cluster_use_svd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Apply SVD before clustering.",
+              "default": true,
+              "title": "Cluster Use Svd"
+            },
+            "description": "Apply SVD before clustering."
+          },
+          {
+            "name": "cluster_svd_components",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of SVD components.",
+              "default": 100,
+              "title": "Cluster Svd Components"
+            },
+            "description": "Number of SVD components."
+          },
+          {
+            "name": "cluster_label_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of terms used for cluster labels.",
+              "default": 3,
+              "title": "Cluster Label Top Terms"
+            },
+            "description": "Number of terms used for cluster labels."
+          },
+          {
+            "name": "cluster_projection_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "umap",
+                "tsne",
+                "pca"
+              ],
+              "type": "string",
+              "description": "Which projection method for projection.",
+              "default": "umap",
+              "title": "Cluster Projection Method"
+            },
+            "description": "Which projection method for projection."
+          },
+          {
+            "name": "projection_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cluster_matrix",
+                "meta_onehot",
+                "neighbors"
+              ],
+              "type": "string",
+              "description": "Projection source: cluster_matrix, meta_onehot, or neighbors.",
+              "default": "cluster_matrix",
+              "title": "Projection Source"
+            },
+            "description": "Projection source: cluster_matrix, meta_onehot, or neighbors."
+          },
+          {
+            "name": "projection_neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor mode used when projection_source='neighbors'.",
+              "default": "knn_vector",
+              "title": "Projection Neighbors Mode"
+            },
+            "description": "Neighbor mode used when projection_source='neighbors'."
+          },
+          {
+            "name": "projection_distance_fill_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Fallback distance for missing neighbor pairs in projection distance matrices.",
+              "default": 1.0,
+              "title": "Projection Distance Fill Value"
+            },
+            "description": "Fallback distance for missing neighbor pairs in projection distance matrices."
+          },
+          {
+            "name": "projection_distance_symmetrize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Symmetrize projection distance matrix.",
+              "default": true,
+              "title": "Projection Distance Symmetrize"
+            },
+            "description": "Symmetrize projection distance matrix."
+          },
+          {
+            "name": "neighbors_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Compute neighbors for each hit.",
+              "default": false,
+              "title": "Neighbors Enabled"
+            },
+            "description": "Compute neighbors for each hit."
+          },
+          {
+            "name": "neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor computation mode.",
+              "default": "knn_vector",
+              "title": "Neighbors Mode"
+            },
+            "description": "Neighbor computation mode."
+          },
+          {
+            "name": "neighbors_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of neighbors per hit.",
+              "default": 10,
+              "title": "Neighbors K"
+            },
+            "description": "Number of neighbors per hit."
+          },
+          {
+            "name": "neighbors_metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cosine",
+                "euclidean"
+              ],
+              "type": "string",
+              "description": "Distance metric for knn_vector mode.",
+              "default": "cosine",
+              "title": "Neighbors Metric"
+            },
+            "description": "Distance metric for knn_vector mode."
+          },
+          {
+            "name": "neighbors_row_id_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id.",
+              "title": "Neighbors Row Id Field"
+            },
+            "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id."
+          },
+          {
+            "name": "neighbors_mlt_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for MLT mode.",
+              "title": "Neighbors Mlt Index"
+            },
+            "description": "OpenSearch index used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fields used for MLT mode.",
+              "title": "Neighbors Mlt Fields"
+            },
+            "description": "Fields used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_min_term_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_term_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Term Freq"
+            },
+            "description": "MLT min_term_freq."
+          },
+          {
+            "name": "neighbors_mlt_min_doc_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_doc_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Doc Freq"
+            },
+            "description": "MLT min_doc_freq."
+          },
+          {
+            "name": "neighbors_mlt_max_query_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "MLT max_query_terms.",
+              "default": 25,
+              "title": "Neighbors Mlt Max Query Terms"
+            },
+            "description": "MLT max_query_terms."
+          },
+          {
+            "name": "neighbors_mlt_minimum_should_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "MLT minimum_should_match.",
+              "default": "30%",
+              "title": "Neighbors Mlt Minimum Should Match"
+            },
+            "description": "MLT minimum_should_match."
+          },
+          {
+            "name": "neighbors_os_knn_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for os_knn mode.",
+              "title": "Neighbors Os Knn Index"
+            },
+            "description": "OpenSearch index used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_vector_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "OpenSearch knn_vector field used for os_knn mode.",
+              "default": "vector",
+              "title": "Neighbors Os Knn Vector Field"
+            },
+            "description": "OpenSearch knn_vector field used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k.",
+              "title": "Neighbors Os Knn K"
+            },
+            "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k."
+          },
+          {
+            "name": "neighbors_os_knn_ef_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional ef_search for OpenSearch kNN mode.",
+              "title": "Neighbors Os Knn Ef Search"
+            },
+            "description": "Optional ef_search for OpenSearch kNN mode."
+          },
+          {
+            "name": "neighbors_parent_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Parent field used for page_parent mode.",
+              "default": "meta.parent",
+              "title": "Neighbors Parent Field"
+            },
+            "description": "Parent field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_page_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Page field used for page_parent mode.",
+              "default": "page",
+              "title": "Neighbors Page Field"
+            },
+            "description": "Page field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_meta_onehot_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Meta key used for meta_onehot mode. Empty means meta key in _source.",
+              "default": "meta",
+              "title": "Neighbors Meta Onehot Key"
+            },
+            "description": "Meta key used for meta_onehot mode. Empty means meta key in _source."
+          },
+          {
+            "name": "neighbors_meta_onehot_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Meta fields used for meta_onehot mode. Empty means all meta fields.",
+              "title": "Neighbors Meta Onehot Fields"
+            },
+            "description": "Meta fields used for meta_onehot mode. Empty means all meta fields."
+          },
+          {
+            "name": "neighbors_hybrid_modes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Neighbor modes combined when neighbors_mode='hybrid'.",
+              "title": "Neighbors Hybrid Modes"
+            },
+            "description": "Neighbor modes combined when neighbors_mode='hybrid'."
+          },
+          {
+            "name": "neighbors_hybrid_weights_json",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}",
+              "title": "Neighbors Hybrid Weights Json"
+            },
+            "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}"
           }
         ],
         "responses": {
@@ -4389,6 +5268,19 @@
             "description": "Include query context in the response."
           },
           {
+            "name": "analysis_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Text field for result analysis and the default significant_text aggregation field.",
+              "default": "text",
+              "title": "Analysis Field"
+            },
+            "description": "Text field for result analysis and the default significant_text aggregation field."
+          },
+          {
             "name": "filter_field",
             "in": "query",
             "required": false,
@@ -4475,10 +5367,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z",
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
               "title": "Ingest To"
             },
-            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z"
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
           },
           {
             "name": "format",
@@ -4554,6 +5446,826 @@
               "title": "Header Kv"
             },
             "description": "Repeatable key:value pairs. Example: header_kv=createdBy:Zotero RDF&header_kv=job:123"
+          },
+          {
+            "name": "agg_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true.",
+              "title": "Agg Field"
+            },
+            "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true."
+          },
+          {
+            "name": "agg_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AggMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aggregation mode: terms or significant_text.",
+              "title": "Agg Mode"
+            },
+            "description": "Aggregation mode: terms or significant_text."
+          },
+          {
+            "name": "agg_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of buckets/terms to return.",
+              "default": 10,
+              "title": "Agg Size"
+            },
+            "description": "Number of buckets/terms to return."
+          },
+          {
+            "name": "agg_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_size for terms/significant_text.",
+              "title": "Agg Shard Size"
+            },
+            "description": "Optional shard_size for terms/significant_text."
+          },
+          {
+            "name": "agg_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional min_doc_count.",
+              "title": "Agg Min Doc Count"
+            },
+            "description": "Optional min_doc_count."
+          },
+          {
+            "name": "agg_shard_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_min_doc_count for significant_text.",
+              "title": "Agg Shard Min Doc Count"
+            },
+            "description": "Optional shard_min_doc_count for significant_text."
+          },
+          {
+            "name": "agg_sampler_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional sampler shard_size. If set, wraps aggregation in sampler.",
+              "title": "Agg Sampler Shard Size"
+            },
+            "description": "Optional sampler shard_size. If set, wraps aggregation in sampler."
+          },
+          {
+            "name": "perform_analysis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Perform NLP analysis on hits.",
+              "default": false,
+              "title": "Perform Analysis"
+            },
+            "description": "Perform NLP analysis on hits."
+          },
+          {
+            "name": "analyze_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field.",
+              "title": "Analyze Field"
+            },
+            "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field."
+          },
+          {
+            "name": "analysis_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "index_documents",
+                "hits_documents",
+                "both"
+              ],
+              "type": "string",
+              "description": "TF-IDF mode: index_documents, hits_documents, or both.",
+              "default": "both",
+              "title": "Analysis Mode"
+            },
+            "description": "TF-IDF mode: index_documents, hits_documents, or both."
+          },
+          {
+            "name": "analyze_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Number of top TF-IDF terms per hit.",
+              "default": 5,
+              "title": "Analyze Top Terms"
+            },
+            "description": "Number of top TF-IDF terms per hit."
+          },
+          {
+            "name": "analyze_min_token_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Minimum token length.",
+              "default": 4,
+              "title": "Analyze Min Token Length"
+            },
+            "description": "Minimum token length."
+          },
+          {
+            "name": "analyze_max_tokens_per_doc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 0,
+              "description": "Maximum number of tokens per document. 0 means unlimited.",
+              "default": 0,
+              "title": "Analyze Max Tokens Per Doc"
+            },
+            "description": "Maximum number of tokens per document. 0 means unlimited."
+          },
+          {
+            "name": "analyze_use_char_ngrams",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Use character n-grams instead of word tokens.",
+              "default": true,
+              "title": "Analyze Use Char Ngrams"
+            },
+            "description": "Use character n-grams instead of word tokens."
+          },
+          {
+            "name": "analyze_char_ngram_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Min n for char n-grams.",
+              "default": 3,
+              "title": "Analyze Char Ngram Min"
+            },
+            "description": "Min n for char n-grams."
+          },
+          {
+            "name": "analyze_char_ngram_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Max n for char n-grams.",
+              "default": 5,
+              "title": "Analyze Char Ngram Max"
+            },
+            "description": "Max n for char n-grams."
+          },
+          {
+            "name": "analyze_tfidf_max_features",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Max TF-IDF features.",
+              "title": "Analyze Tfidf Max Features"
+            },
+            "description": "Max TF-IDF features."
+          },
+          {
+            "name": "analyze_tfidf_min_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Min document frequency.",
+              "default": 1,
+              "title": "Analyze Tfidf Min Df"
+            },
+            "description": "Min document frequency."
+          },
+          {
+            "name": "analyze_tfidf_max_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "description": "Maximum fraction of documents in which a term may appear for TF-IDF.",
+              "default": 1.0,
+              "title": "Analyze Tfidf Max Df"
+            },
+            "description": "Maximum fraction of documents in which a term may appear for TF-IDF."
+          },
+          {
+            "name": "cluster_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cluster hits based on analysis vectors.",
+              "default": false,
+              "title": "Cluster Enabled"
+            },
+            "description": "Cluster hits based on analysis vectors."
+          },
+          {
+            "name": "cluster_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Requested number of clusters for KMeans.",
+              "default": 5,
+              "title": "Cluster Count"
+            },
+            "description": "Requested number of clusters for KMeans."
+          },
+          {
+            "name": "cluster_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for clustering.",
+              "default": "hits_documents",
+              "title": "Cluster Source"
+            },
+            "description": "Which analysis branch to use for clustering."
+          },
+          {
+            "name": "cluster_label_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for cluster labels.",
+              "default": "hits_documents",
+              "title": "Cluster Label Source"
+            },
+            "description": "Which analysis branch to use for cluster labels."
+          },
+          {
+            "name": "cluster_use_svd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Apply SVD before clustering.",
+              "default": true,
+              "title": "Cluster Use Svd"
+            },
+            "description": "Apply SVD before clustering."
+          },
+          {
+            "name": "cluster_svd_components",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of SVD components.",
+              "default": 100,
+              "title": "Cluster Svd Components"
+            },
+            "description": "Number of SVD components."
+          },
+          {
+            "name": "cluster_label_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of terms used for cluster labels.",
+              "default": 3,
+              "title": "Cluster Label Top Terms"
+            },
+            "description": "Number of terms used for cluster labels."
+          },
+          {
+            "name": "cluster_projection_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "umap",
+                "tsne",
+                "pca"
+              ],
+              "type": "string",
+              "description": "Which projection method for projection.",
+              "default": "umap",
+              "title": "Cluster Projection Method"
+            },
+            "description": "Which projection method for projection."
+          },
+          {
+            "name": "projection_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cluster_matrix",
+                "meta_onehot",
+                "neighbors"
+              ],
+              "type": "string",
+              "description": "Projection source: cluster_matrix, meta_onehot, or neighbors.",
+              "default": "cluster_matrix",
+              "title": "Projection Source"
+            },
+            "description": "Projection source: cluster_matrix, meta_onehot, or neighbors."
+          },
+          {
+            "name": "projection_neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor mode used when projection_source='neighbors'.",
+              "default": "knn_vector",
+              "title": "Projection Neighbors Mode"
+            },
+            "description": "Neighbor mode used when projection_source='neighbors'."
+          },
+          {
+            "name": "projection_distance_fill_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Fallback distance for missing neighbor pairs in projection distance matrices.",
+              "default": 1.0,
+              "title": "Projection Distance Fill Value"
+            },
+            "description": "Fallback distance for missing neighbor pairs in projection distance matrices."
+          },
+          {
+            "name": "projection_distance_symmetrize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Symmetrize projection distance matrix.",
+              "default": true,
+              "title": "Projection Distance Symmetrize"
+            },
+            "description": "Symmetrize projection distance matrix."
+          },
+          {
+            "name": "neighbors_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Compute neighbors for each hit.",
+              "default": false,
+              "title": "Neighbors Enabled"
+            },
+            "description": "Compute neighbors for each hit."
+          },
+          {
+            "name": "neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor computation mode.",
+              "default": "knn_vector",
+              "title": "Neighbors Mode"
+            },
+            "description": "Neighbor computation mode."
+          },
+          {
+            "name": "neighbors_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of neighbors per hit.",
+              "default": 10,
+              "title": "Neighbors K"
+            },
+            "description": "Number of neighbors per hit."
+          },
+          {
+            "name": "neighbors_metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cosine",
+                "euclidean"
+              ],
+              "type": "string",
+              "description": "Distance metric for knn_vector mode.",
+              "default": "cosine",
+              "title": "Neighbors Metric"
+            },
+            "description": "Distance metric for knn_vector mode."
+          },
+          {
+            "name": "neighbors_row_id_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id.",
+              "title": "Neighbors Row Id Field"
+            },
+            "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id."
+          },
+          {
+            "name": "neighbors_mlt_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for MLT mode.",
+              "title": "Neighbors Mlt Index"
+            },
+            "description": "OpenSearch index used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fields used for MLT mode.",
+              "title": "Neighbors Mlt Fields"
+            },
+            "description": "Fields used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_min_term_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_term_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Term Freq"
+            },
+            "description": "MLT min_term_freq."
+          },
+          {
+            "name": "neighbors_mlt_min_doc_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_doc_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Doc Freq"
+            },
+            "description": "MLT min_doc_freq."
+          },
+          {
+            "name": "neighbors_mlt_max_query_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "MLT max_query_terms.",
+              "default": 25,
+              "title": "Neighbors Mlt Max Query Terms"
+            },
+            "description": "MLT max_query_terms."
+          },
+          {
+            "name": "neighbors_mlt_minimum_should_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "MLT minimum_should_match.",
+              "default": "30%",
+              "title": "Neighbors Mlt Minimum Should Match"
+            },
+            "description": "MLT minimum_should_match."
+          },
+          {
+            "name": "neighbors_os_knn_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for os_knn mode.",
+              "title": "Neighbors Os Knn Index"
+            },
+            "description": "OpenSearch index used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_vector_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "OpenSearch knn_vector field used for os_knn mode.",
+              "default": "vector",
+              "title": "Neighbors Os Knn Vector Field"
+            },
+            "description": "OpenSearch knn_vector field used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k.",
+              "title": "Neighbors Os Knn K"
+            },
+            "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k."
+          },
+          {
+            "name": "neighbors_os_knn_ef_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional ef_search for OpenSearch kNN mode.",
+              "title": "Neighbors Os Knn Ef Search"
+            },
+            "description": "Optional ef_search for OpenSearch kNN mode."
+          },
+          {
+            "name": "neighbors_parent_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Parent field used for page_parent mode.",
+              "default": "meta.parent",
+              "title": "Neighbors Parent Field"
+            },
+            "description": "Parent field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_page_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Page field used for page_parent mode.",
+              "default": "page",
+              "title": "Neighbors Page Field"
+            },
+            "description": "Page field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_meta_onehot_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Meta key used for meta_onehot mode. Empty means meta key in _source.",
+              "default": "meta",
+              "title": "Neighbors Meta Onehot Key"
+            },
+            "description": "Meta key used for meta_onehot mode. Empty means meta key in _source."
+          },
+          {
+            "name": "neighbors_meta_onehot_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Meta fields used for meta_onehot mode. Empty means all meta fields.",
+              "title": "Neighbors Meta Onehot Fields"
+            },
+            "description": "Meta fields used for meta_onehot mode. Empty means all meta fields."
+          },
+          {
+            "name": "neighbors_hybrid_modes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Neighbor modes combined when neighbors_mode='hybrid'.",
+              "title": "Neighbors Hybrid Modes"
+            },
+            "description": "Neighbor modes combined when neighbors_mode='hybrid'."
+          },
+          {
+            "name": "neighbors_hybrid_weights_json",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}",
+              "title": "Neighbors Hybrid Weights Json"
+            },
+            "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}"
           }
         ],
         "responses": {
@@ -4723,6 +6435,25 @@
             "description": "Include query context in the response."
           },
           {
+            "name": "analysis_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text field for result analysis and the default significant_text aggregation field. Defaults to the first entry in fields.",
+              "title": "Analysis Field"
+            },
+            "description": "Text field for result analysis and the default significant_text aggregation field. Defaults to the first entry in fields."
+          },
+          {
             "name": "filter_field",
             "in": "query",
             "required": false,
@@ -4809,10 +6540,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z",
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
               "title": "Ingest To"
             },
-            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z"
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
           },
           {
             "name": "format",
@@ -4888,6 +6619,826 @@
               "title": "Header Kv"
             },
             "description": "Repeatable key:value pairs. Example: header_kv=createdBy:Zotero RDF&header_kv=job:123"
+          },
+          {
+            "name": "agg_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true.",
+              "title": "Agg Field"
+            },
+            "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true."
+          },
+          {
+            "name": "agg_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AggMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aggregation mode: terms or significant_text.",
+              "title": "Agg Mode"
+            },
+            "description": "Aggregation mode: terms or significant_text."
+          },
+          {
+            "name": "agg_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of buckets/terms to return.",
+              "default": 10,
+              "title": "Agg Size"
+            },
+            "description": "Number of buckets/terms to return."
+          },
+          {
+            "name": "agg_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_size for terms/significant_text.",
+              "title": "Agg Shard Size"
+            },
+            "description": "Optional shard_size for terms/significant_text."
+          },
+          {
+            "name": "agg_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional min_doc_count.",
+              "title": "Agg Min Doc Count"
+            },
+            "description": "Optional min_doc_count."
+          },
+          {
+            "name": "agg_shard_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_min_doc_count for significant_text.",
+              "title": "Agg Shard Min Doc Count"
+            },
+            "description": "Optional shard_min_doc_count for significant_text."
+          },
+          {
+            "name": "agg_sampler_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional sampler shard_size. If set, wraps aggregation in sampler.",
+              "title": "Agg Sampler Shard Size"
+            },
+            "description": "Optional sampler shard_size. If set, wraps aggregation in sampler."
+          },
+          {
+            "name": "perform_analysis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Perform NLP analysis on hits.",
+              "default": false,
+              "title": "Perform Analysis"
+            },
+            "description": "Perform NLP analysis on hits."
+          },
+          {
+            "name": "analyze_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field.",
+              "title": "Analyze Field"
+            },
+            "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field."
+          },
+          {
+            "name": "analysis_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "index_documents",
+                "hits_documents",
+                "both"
+              ],
+              "type": "string",
+              "description": "TF-IDF mode: index_documents, hits_documents, or both.",
+              "default": "both",
+              "title": "Analysis Mode"
+            },
+            "description": "TF-IDF mode: index_documents, hits_documents, or both."
+          },
+          {
+            "name": "analyze_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Number of top TF-IDF terms per hit.",
+              "default": 5,
+              "title": "Analyze Top Terms"
+            },
+            "description": "Number of top TF-IDF terms per hit."
+          },
+          {
+            "name": "analyze_min_token_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Minimum token length.",
+              "default": 4,
+              "title": "Analyze Min Token Length"
+            },
+            "description": "Minimum token length."
+          },
+          {
+            "name": "analyze_max_tokens_per_doc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 0,
+              "description": "Maximum number of tokens per document. 0 means unlimited.",
+              "default": 0,
+              "title": "Analyze Max Tokens Per Doc"
+            },
+            "description": "Maximum number of tokens per document. 0 means unlimited."
+          },
+          {
+            "name": "analyze_use_char_ngrams",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Use character n-grams instead of word tokens.",
+              "default": true,
+              "title": "Analyze Use Char Ngrams"
+            },
+            "description": "Use character n-grams instead of word tokens."
+          },
+          {
+            "name": "analyze_char_ngram_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Min n for char n-grams.",
+              "default": 3,
+              "title": "Analyze Char Ngram Min"
+            },
+            "description": "Min n for char n-grams."
+          },
+          {
+            "name": "analyze_char_ngram_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Max n for char n-grams.",
+              "default": 5,
+              "title": "Analyze Char Ngram Max"
+            },
+            "description": "Max n for char n-grams."
+          },
+          {
+            "name": "analyze_tfidf_max_features",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Max TF-IDF features.",
+              "title": "Analyze Tfidf Max Features"
+            },
+            "description": "Max TF-IDF features."
+          },
+          {
+            "name": "analyze_tfidf_min_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Min document frequency.",
+              "default": 1,
+              "title": "Analyze Tfidf Min Df"
+            },
+            "description": "Min document frequency."
+          },
+          {
+            "name": "analyze_tfidf_max_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "description": "Maximum fraction of documents in which a term may appear for TF-IDF.",
+              "default": 1.0,
+              "title": "Analyze Tfidf Max Df"
+            },
+            "description": "Maximum fraction of documents in which a term may appear for TF-IDF."
+          },
+          {
+            "name": "cluster_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cluster hits based on analysis vectors.",
+              "default": false,
+              "title": "Cluster Enabled"
+            },
+            "description": "Cluster hits based on analysis vectors."
+          },
+          {
+            "name": "cluster_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Requested number of clusters for KMeans.",
+              "default": 5,
+              "title": "Cluster Count"
+            },
+            "description": "Requested number of clusters for KMeans."
+          },
+          {
+            "name": "cluster_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for clustering.",
+              "default": "hits_documents",
+              "title": "Cluster Source"
+            },
+            "description": "Which analysis branch to use for clustering."
+          },
+          {
+            "name": "cluster_label_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for cluster labels.",
+              "default": "hits_documents",
+              "title": "Cluster Label Source"
+            },
+            "description": "Which analysis branch to use for cluster labels."
+          },
+          {
+            "name": "cluster_use_svd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Apply SVD before clustering.",
+              "default": true,
+              "title": "Cluster Use Svd"
+            },
+            "description": "Apply SVD before clustering."
+          },
+          {
+            "name": "cluster_svd_components",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of SVD components.",
+              "default": 100,
+              "title": "Cluster Svd Components"
+            },
+            "description": "Number of SVD components."
+          },
+          {
+            "name": "cluster_label_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of terms used for cluster labels.",
+              "default": 3,
+              "title": "Cluster Label Top Terms"
+            },
+            "description": "Number of terms used for cluster labels."
+          },
+          {
+            "name": "cluster_projection_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "umap",
+                "tsne",
+                "pca"
+              ],
+              "type": "string",
+              "description": "Which projection method for projection.",
+              "default": "umap",
+              "title": "Cluster Projection Method"
+            },
+            "description": "Which projection method for projection."
+          },
+          {
+            "name": "projection_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cluster_matrix",
+                "meta_onehot",
+                "neighbors"
+              ],
+              "type": "string",
+              "description": "Projection source: cluster_matrix, meta_onehot, or neighbors.",
+              "default": "cluster_matrix",
+              "title": "Projection Source"
+            },
+            "description": "Projection source: cluster_matrix, meta_onehot, or neighbors."
+          },
+          {
+            "name": "projection_neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor mode used when projection_source='neighbors'.",
+              "default": "knn_vector",
+              "title": "Projection Neighbors Mode"
+            },
+            "description": "Neighbor mode used when projection_source='neighbors'."
+          },
+          {
+            "name": "projection_distance_fill_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Fallback distance for missing neighbor pairs in projection distance matrices.",
+              "default": 1.0,
+              "title": "Projection Distance Fill Value"
+            },
+            "description": "Fallback distance for missing neighbor pairs in projection distance matrices."
+          },
+          {
+            "name": "projection_distance_symmetrize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Symmetrize projection distance matrix.",
+              "default": true,
+              "title": "Projection Distance Symmetrize"
+            },
+            "description": "Symmetrize projection distance matrix."
+          },
+          {
+            "name": "neighbors_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Compute neighbors for each hit.",
+              "default": false,
+              "title": "Neighbors Enabled"
+            },
+            "description": "Compute neighbors for each hit."
+          },
+          {
+            "name": "neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor computation mode.",
+              "default": "knn_vector",
+              "title": "Neighbors Mode"
+            },
+            "description": "Neighbor computation mode."
+          },
+          {
+            "name": "neighbors_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of neighbors per hit.",
+              "default": 10,
+              "title": "Neighbors K"
+            },
+            "description": "Number of neighbors per hit."
+          },
+          {
+            "name": "neighbors_metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cosine",
+                "euclidean"
+              ],
+              "type": "string",
+              "description": "Distance metric for knn_vector mode.",
+              "default": "cosine",
+              "title": "Neighbors Metric"
+            },
+            "description": "Distance metric for knn_vector mode."
+          },
+          {
+            "name": "neighbors_row_id_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id.",
+              "title": "Neighbors Row Id Field"
+            },
+            "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id."
+          },
+          {
+            "name": "neighbors_mlt_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for MLT mode.",
+              "title": "Neighbors Mlt Index"
+            },
+            "description": "OpenSearch index used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fields used for MLT mode.",
+              "title": "Neighbors Mlt Fields"
+            },
+            "description": "Fields used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_min_term_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_term_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Term Freq"
+            },
+            "description": "MLT min_term_freq."
+          },
+          {
+            "name": "neighbors_mlt_min_doc_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_doc_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Doc Freq"
+            },
+            "description": "MLT min_doc_freq."
+          },
+          {
+            "name": "neighbors_mlt_max_query_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "MLT max_query_terms.",
+              "default": 25,
+              "title": "Neighbors Mlt Max Query Terms"
+            },
+            "description": "MLT max_query_terms."
+          },
+          {
+            "name": "neighbors_mlt_minimum_should_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "MLT minimum_should_match.",
+              "default": "30%",
+              "title": "Neighbors Mlt Minimum Should Match"
+            },
+            "description": "MLT minimum_should_match."
+          },
+          {
+            "name": "neighbors_os_knn_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for os_knn mode.",
+              "title": "Neighbors Os Knn Index"
+            },
+            "description": "OpenSearch index used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_vector_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "OpenSearch knn_vector field used for os_knn mode.",
+              "default": "vector",
+              "title": "Neighbors Os Knn Vector Field"
+            },
+            "description": "OpenSearch knn_vector field used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k.",
+              "title": "Neighbors Os Knn K"
+            },
+            "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k."
+          },
+          {
+            "name": "neighbors_os_knn_ef_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional ef_search for OpenSearch kNN mode.",
+              "title": "Neighbors Os Knn Ef Search"
+            },
+            "description": "Optional ef_search for OpenSearch kNN mode."
+          },
+          {
+            "name": "neighbors_parent_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Parent field used for page_parent mode.",
+              "default": "meta.parent",
+              "title": "Neighbors Parent Field"
+            },
+            "description": "Parent field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_page_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Page field used for page_parent mode.",
+              "default": "page",
+              "title": "Neighbors Page Field"
+            },
+            "description": "Page field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_meta_onehot_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Meta key used for meta_onehot mode. Empty means meta key in _source.",
+              "default": "meta",
+              "title": "Neighbors Meta Onehot Key"
+            },
+            "description": "Meta key used for meta_onehot mode. Empty means meta key in _source."
+          },
+          {
+            "name": "neighbors_meta_onehot_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Meta fields used for meta_onehot mode. Empty means all meta fields.",
+              "title": "Neighbors Meta Onehot Fields"
+            },
+            "description": "Meta fields used for meta_onehot mode. Empty means all meta fields."
+          },
+          {
+            "name": "neighbors_hybrid_modes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Neighbor modes combined when neighbors_mode='hybrid'.",
+              "title": "Neighbors Hybrid Modes"
+            },
+            "description": "Neighbor modes combined when neighbors_mode='hybrid'."
+          },
+          {
+            "name": "neighbors_hybrid_weights_json",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}",
+              "title": "Neighbors Hybrid Weights Json"
+            },
+            "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}"
           }
         ],
         "responses": {
@@ -5036,6 +7587,25 @@
             "description": "Include query context in the response."
           },
           {
+            "name": "analysis_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text field for result analysis and the default significant_text aggregation field. Defaults to the first entry in fields.",
+              "title": "Analysis Field"
+            },
+            "description": "Text field for result analysis and the default significant_text aggregation field. Defaults to the first entry in fields."
+          },
+          {
             "name": "filter_field",
             "in": "query",
             "required": false,
@@ -5122,10 +7692,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z",
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
               "title": "Ingest To"
             },
-            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z"
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
           },
           {
             "name": "format",
@@ -5201,6 +7771,826 @@
               "title": "Header Kv"
             },
             "description": "Repeatable key:value pairs. Example: header_kv=createdBy:Zotero RDF&header_kv=job:123"
+          },
+          {
+            "name": "agg_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true.",
+              "title": "Agg Field"
+            },
+            "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true."
+          },
+          {
+            "name": "agg_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AggMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aggregation mode: terms or significant_text.",
+              "title": "Agg Mode"
+            },
+            "description": "Aggregation mode: terms or significant_text."
+          },
+          {
+            "name": "agg_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of buckets/terms to return.",
+              "default": 10,
+              "title": "Agg Size"
+            },
+            "description": "Number of buckets/terms to return."
+          },
+          {
+            "name": "agg_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_size for terms/significant_text.",
+              "title": "Agg Shard Size"
+            },
+            "description": "Optional shard_size for terms/significant_text."
+          },
+          {
+            "name": "agg_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional min_doc_count.",
+              "title": "Agg Min Doc Count"
+            },
+            "description": "Optional min_doc_count."
+          },
+          {
+            "name": "agg_shard_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_min_doc_count for significant_text.",
+              "title": "Agg Shard Min Doc Count"
+            },
+            "description": "Optional shard_min_doc_count for significant_text."
+          },
+          {
+            "name": "agg_sampler_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional sampler shard_size. If set, wraps aggregation in sampler.",
+              "title": "Agg Sampler Shard Size"
+            },
+            "description": "Optional sampler shard_size. If set, wraps aggregation in sampler."
+          },
+          {
+            "name": "perform_analysis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Perform NLP analysis on hits.",
+              "default": false,
+              "title": "Perform Analysis"
+            },
+            "description": "Perform NLP analysis on hits."
+          },
+          {
+            "name": "analyze_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field.",
+              "title": "Analyze Field"
+            },
+            "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field."
+          },
+          {
+            "name": "analysis_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "index_documents",
+                "hits_documents",
+                "both"
+              ],
+              "type": "string",
+              "description": "TF-IDF mode: index_documents, hits_documents, or both.",
+              "default": "both",
+              "title": "Analysis Mode"
+            },
+            "description": "TF-IDF mode: index_documents, hits_documents, or both."
+          },
+          {
+            "name": "analyze_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Number of top TF-IDF terms per hit.",
+              "default": 5,
+              "title": "Analyze Top Terms"
+            },
+            "description": "Number of top TF-IDF terms per hit."
+          },
+          {
+            "name": "analyze_min_token_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Minimum token length.",
+              "default": 4,
+              "title": "Analyze Min Token Length"
+            },
+            "description": "Minimum token length."
+          },
+          {
+            "name": "analyze_max_tokens_per_doc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 0,
+              "description": "Maximum number of tokens per document. 0 means unlimited.",
+              "default": 0,
+              "title": "Analyze Max Tokens Per Doc"
+            },
+            "description": "Maximum number of tokens per document. 0 means unlimited."
+          },
+          {
+            "name": "analyze_use_char_ngrams",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Use character n-grams instead of word tokens.",
+              "default": true,
+              "title": "Analyze Use Char Ngrams"
+            },
+            "description": "Use character n-grams instead of word tokens."
+          },
+          {
+            "name": "analyze_char_ngram_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Min n for char n-grams.",
+              "default": 3,
+              "title": "Analyze Char Ngram Min"
+            },
+            "description": "Min n for char n-grams."
+          },
+          {
+            "name": "analyze_char_ngram_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Max n for char n-grams.",
+              "default": 5,
+              "title": "Analyze Char Ngram Max"
+            },
+            "description": "Max n for char n-grams."
+          },
+          {
+            "name": "analyze_tfidf_max_features",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Max TF-IDF features.",
+              "title": "Analyze Tfidf Max Features"
+            },
+            "description": "Max TF-IDF features."
+          },
+          {
+            "name": "analyze_tfidf_min_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Min document frequency.",
+              "default": 1,
+              "title": "Analyze Tfidf Min Df"
+            },
+            "description": "Min document frequency."
+          },
+          {
+            "name": "analyze_tfidf_max_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "description": "Maximum fraction of documents in which a term may appear for TF-IDF.",
+              "default": 1.0,
+              "title": "Analyze Tfidf Max Df"
+            },
+            "description": "Maximum fraction of documents in which a term may appear for TF-IDF."
+          },
+          {
+            "name": "cluster_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cluster hits based on analysis vectors.",
+              "default": false,
+              "title": "Cluster Enabled"
+            },
+            "description": "Cluster hits based on analysis vectors."
+          },
+          {
+            "name": "cluster_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Requested number of clusters for KMeans.",
+              "default": 5,
+              "title": "Cluster Count"
+            },
+            "description": "Requested number of clusters for KMeans."
+          },
+          {
+            "name": "cluster_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for clustering.",
+              "default": "hits_documents",
+              "title": "Cluster Source"
+            },
+            "description": "Which analysis branch to use for clustering."
+          },
+          {
+            "name": "cluster_label_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for cluster labels.",
+              "default": "hits_documents",
+              "title": "Cluster Label Source"
+            },
+            "description": "Which analysis branch to use for cluster labels."
+          },
+          {
+            "name": "cluster_use_svd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Apply SVD before clustering.",
+              "default": true,
+              "title": "Cluster Use Svd"
+            },
+            "description": "Apply SVD before clustering."
+          },
+          {
+            "name": "cluster_svd_components",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of SVD components.",
+              "default": 100,
+              "title": "Cluster Svd Components"
+            },
+            "description": "Number of SVD components."
+          },
+          {
+            "name": "cluster_label_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of terms used for cluster labels.",
+              "default": 3,
+              "title": "Cluster Label Top Terms"
+            },
+            "description": "Number of terms used for cluster labels."
+          },
+          {
+            "name": "cluster_projection_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "umap",
+                "tsne",
+                "pca"
+              ],
+              "type": "string",
+              "description": "Which projection method for projection.",
+              "default": "umap",
+              "title": "Cluster Projection Method"
+            },
+            "description": "Which projection method for projection."
+          },
+          {
+            "name": "projection_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cluster_matrix",
+                "meta_onehot",
+                "neighbors"
+              ],
+              "type": "string",
+              "description": "Projection source: cluster_matrix, meta_onehot, or neighbors.",
+              "default": "cluster_matrix",
+              "title": "Projection Source"
+            },
+            "description": "Projection source: cluster_matrix, meta_onehot, or neighbors."
+          },
+          {
+            "name": "projection_neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor mode used when projection_source='neighbors'.",
+              "default": "knn_vector",
+              "title": "Projection Neighbors Mode"
+            },
+            "description": "Neighbor mode used when projection_source='neighbors'."
+          },
+          {
+            "name": "projection_distance_fill_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Fallback distance for missing neighbor pairs in projection distance matrices.",
+              "default": 1.0,
+              "title": "Projection Distance Fill Value"
+            },
+            "description": "Fallback distance for missing neighbor pairs in projection distance matrices."
+          },
+          {
+            "name": "projection_distance_symmetrize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Symmetrize projection distance matrix.",
+              "default": true,
+              "title": "Projection Distance Symmetrize"
+            },
+            "description": "Symmetrize projection distance matrix."
+          },
+          {
+            "name": "neighbors_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Compute neighbors for each hit.",
+              "default": false,
+              "title": "Neighbors Enabled"
+            },
+            "description": "Compute neighbors for each hit."
+          },
+          {
+            "name": "neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor computation mode.",
+              "default": "knn_vector",
+              "title": "Neighbors Mode"
+            },
+            "description": "Neighbor computation mode."
+          },
+          {
+            "name": "neighbors_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of neighbors per hit.",
+              "default": 10,
+              "title": "Neighbors K"
+            },
+            "description": "Number of neighbors per hit."
+          },
+          {
+            "name": "neighbors_metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cosine",
+                "euclidean"
+              ],
+              "type": "string",
+              "description": "Distance metric for knn_vector mode.",
+              "default": "cosine",
+              "title": "Neighbors Metric"
+            },
+            "description": "Distance metric for knn_vector mode."
+          },
+          {
+            "name": "neighbors_row_id_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id.",
+              "title": "Neighbors Row Id Field"
+            },
+            "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id."
+          },
+          {
+            "name": "neighbors_mlt_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for MLT mode.",
+              "title": "Neighbors Mlt Index"
+            },
+            "description": "OpenSearch index used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fields used for MLT mode.",
+              "title": "Neighbors Mlt Fields"
+            },
+            "description": "Fields used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_min_term_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_term_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Term Freq"
+            },
+            "description": "MLT min_term_freq."
+          },
+          {
+            "name": "neighbors_mlt_min_doc_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_doc_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Doc Freq"
+            },
+            "description": "MLT min_doc_freq."
+          },
+          {
+            "name": "neighbors_mlt_max_query_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "MLT max_query_terms.",
+              "default": 25,
+              "title": "Neighbors Mlt Max Query Terms"
+            },
+            "description": "MLT max_query_terms."
+          },
+          {
+            "name": "neighbors_mlt_minimum_should_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "MLT minimum_should_match.",
+              "default": "30%",
+              "title": "Neighbors Mlt Minimum Should Match"
+            },
+            "description": "MLT minimum_should_match."
+          },
+          {
+            "name": "neighbors_os_knn_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for os_knn mode.",
+              "title": "Neighbors Os Knn Index"
+            },
+            "description": "OpenSearch index used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_vector_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "OpenSearch knn_vector field used for os_knn mode.",
+              "default": "vector",
+              "title": "Neighbors Os Knn Vector Field"
+            },
+            "description": "OpenSearch knn_vector field used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k.",
+              "title": "Neighbors Os Knn K"
+            },
+            "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k."
+          },
+          {
+            "name": "neighbors_os_knn_ef_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional ef_search for OpenSearch kNN mode.",
+              "title": "Neighbors Os Knn Ef Search"
+            },
+            "description": "Optional ef_search for OpenSearch kNN mode."
+          },
+          {
+            "name": "neighbors_parent_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Parent field used for page_parent mode.",
+              "default": "meta.parent",
+              "title": "Neighbors Parent Field"
+            },
+            "description": "Parent field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_page_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Page field used for page_parent mode.",
+              "default": "page",
+              "title": "Neighbors Page Field"
+            },
+            "description": "Page field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_meta_onehot_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Meta key used for meta_onehot mode. Empty means meta key in _source.",
+              "default": "meta",
+              "title": "Neighbors Meta Onehot Key"
+            },
+            "description": "Meta key used for meta_onehot mode. Empty means meta key in _source."
+          },
+          {
+            "name": "neighbors_meta_onehot_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Meta fields used for meta_onehot mode. Empty means all meta fields.",
+              "title": "Neighbors Meta Onehot Fields"
+            },
+            "description": "Meta fields used for meta_onehot mode. Empty means all meta fields."
+          },
+          {
+            "name": "neighbors_hybrid_modes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Neighbor modes combined when neighbors_mode='hybrid'.",
+              "title": "Neighbors Hybrid Modes"
+            },
+            "description": "Neighbor modes combined when neighbors_mode='hybrid'."
+          },
+          {
+            "name": "neighbors_hybrid_weights_json",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}",
+              "title": "Neighbors Hybrid Weights Json"
+            },
+            "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}"
           }
         ],
         "requestBody": {
@@ -5219,6 +8609,1172 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Plugin",
+          "Fts",
+          "Open Endpoint",
+          "Search"
+        ],
+        "summary": "Token similarity search by free text from the query string",
+        "description": "GET alternative to the POST endpoint. Pass input text in like_text. Use POST for longer texts. Supports the same search, analysis and output options.",
+        "operationId": "mlt_by_text_get_plugin_fts_search_mlt_by_text_get",
+        "parameters": [
+          {
+            "name": "like_text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "description": "Input text to find similar documents for.",
+              "examples": [
+                "Similis simili gaudet"
+              ],
+              "title": "Like Text"
+            },
+            "description": "Input text to find similar documents for."
+          },
+          {
+            "name": "index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "OpenSearch index name. Default alias can be set in configuration",
+              "title": "Index"
+            },
+            "description": "OpenSearch index name. Default alias can be set in configuration"
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "CSV list of fields, typically 'text'",
+              "default": "text",
+              "title": "Fields"
+            },
+            "description": "CSV list of fields, typically 'text'"
+          },
+          {
+            "name": "min_term_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 1,
+              "title": "Min Term Freq"
+            }
+          },
+          {
+            "name": "min_doc_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 1,
+              "title": "Min Doc Freq"
+            }
+          },
+          {
+            "name": "max_query_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Max Query Terms"
+            }
+          },
+          {
+            "name": "minimum_should_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "e.g. '30%' or '2'",
+              "default": "30%",
+              "title": "Minimum Should Match"
+            },
+            "description": "e.g. '30%' or '2'"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional CSV list of columns to include",
+              "title": "Columns"
+            },
+            "description": "Optional CSV list of columns to include"
+          },
+          {
+            "name": "context",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include query context in the response.",
+              "default": true,
+              "title": "Context"
+            },
+            "description": "Include query context in the response."
+          },
+          {
+            "name": "analysis_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text field for result analysis and the default significant_text aggregation field. Defaults to the first entry in fields.",
+              "title": "Analysis Field"
+            },
+            "description": "Text field for result analysis and the default significant_text aggregation field. Defaults to the first entry in fields."
+          },
+          {
+            "name": "filter_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keyword field to filter on (e.g. meta.parent_key)",
+              "title": "Filter Field"
+            },
+            "description": "Keyword field to filter on (e.g. meta.parent_key)"
+          },
+          {
+            "name": "filter_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Single exact filter value",
+              "title": "Filter Value"
+            },
+            "description": "Single exact filter value"
+          },
+          {
+            "name": "filter_values",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CSV list of exact filter values",
+              "title": "Filter Values"
+            },
+            "description": "CSV list of exact filter values"
+          },
+          {
+            "name": "ingest_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lower bound for ingest_ts (inclusive), ISO-8601. ",
+              "title": "Ingest From"
+            },
+            "description": "Lower bound for ingest_ts (inclusive), ISO-8601. "
+          },
+          {
+            "name": "ingest_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
+              "title": "Ingest To"
+            },
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OutputFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Response format. json: structured API response. csv: flat table from hits.hits. html: human-readable HTML document hits.hits. md/markdown: human-readable document blocks from hits.hits.",
+              "title": "Format"
+            },
+            "description": "Response format. json: structured API response. csv: flat table from hits.hits. html: human-readable HTML document hits.hits. md/markdown: human-readable document blocks from hits.hits."
+          },
+          {
+            "name": "header_json",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JSON string to be embedded as a codeblock in the Markdown header.Example: {\"created by\":\"Zotero RDF\",\"job_id\":\"123\"}",
+              "title": "Header Json"
+            },
+            "description": "JSON string to be embedded as a codeblock in the Markdown header.Example: {\"created by\":\"Zotero RDF\",\"job_id\":\"123\"}"
+          },
+          {
+            "name": "header_md",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Raw Markdown appended to the Markdown header.",
+              "title": "Header Md"
+            },
+            "description": "Raw Markdown appended to the Markdown header."
+          },
+          {
+            "name": "header_kv",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable key:value pairs. Example: header_kv=createdBy:Zotero RDF&header_kv=job:123",
+              "title": "Header Kv"
+            },
+            "description": "Repeatable key:value pairs. Example: header_kv=createdBy:Zotero RDF&header_kv=job:123"
+          },
+          {
+            "name": "agg_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true.",
+              "title": "Agg Field"
+            },
+            "description": "Field to aggregate on. For terms, keyword fields are usually best. Text fields are allowed, but terms on text requires fielddata=true."
+          },
+          {
+            "name": "agg_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AggMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aggregation mode: terms or significant_text.",
+              "title": "Agg Mode"
+            },
+            "description": "Aggregation mode: terms or significant_text."
+          },
+          {
+            "name": "agg_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of buckets/terms to return.",
+              "default": 10,
+              "title": "Agg Size"
+            },
+            "description": "Number of buckets/terms to return."
+          },
+          {
+            "name": "agg_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_size for terms/significant_text.",
+              "title": "Agg Shard Size"
+            },
+            "description": "Optional shard_size for terms/significant_text."
+          },
+          {
+            "name": "agg_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional min_doc_count.",
+              "title": "Agg Min Doc Count"
+            },
+            "description": "Optional min_doc_count."
+          },
+          {
+            "name": "agg_shard_min_doc_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional shard_min_doc_count for significant_text.",
+              "title": "Agg Shard Min Doc Count"
+            },
+            "description": "Optional shard_min_doc_count for significant_text."
+          },
+          {
+            "name": "agg_sampler_shard_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional sampler shard_size. If set, wraps aggregation in sampler.",
+              "title": "Agg Sampler Shard Size"
+            },
+            "description": "Optional sampler shard_size. If set, wraps aggregation in sampler."
+          },
+          {
+            "name": "perform_analysis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Perform NLP analysis on hits.",
+              "default": false,
+              "title": "Perform Analysis"
+            },
+            "description": "Perform NLP analysis on hits."
+          },
+          {
+            "name": "analyze_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field.",
+              "title": "Analyze Field"
+            },
+            "description": "Field used for per-hit TF-IDF analysis. Defaults to the search field."
+          },
+          {
+            "name": "analysis_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "index_documents",
+                "hits_documents",
+                "both"
+              ],
+              "type": "string",
+              "description": "TF-IDF mode: index_documents, hits_documents, or both.",
+              "default": "both",
+              "title": "Analysis Mode"
+            },
+            "description": "TF-IDF mode: index_documents, hits_documents, or both."
+          },
+          {
+            "name": "analyze_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Number of top TF-IDF terms per hit.",
+              "default": 5,
+              "title": "Analyze Top Terms"
+            },
+            "description": "Number of top TF-IDF terms per hit."
+          },
+          {
+            "name": "analyze_min_token_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Minimum token length.",
+              "default": 4,
+              "title": "Analyze Min Token Length"
+            },
+            "description": "Minimum token length."
+          },
+          {
+            "name": "analyze_max_tokens_per_doc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 0,
+              "description": "Maximum number of tokens per document. 0 means unlimited.",
+              "default": 0,
+              "title": "Analyze Max Tokens Per Doc"
+            },
+            "description": "Maximum number of tokens per document. 0 means unlimited."
+          },
+          {
+            "name": "analyze_use_char_ngrams",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Use character n-grams instead of word tokens.",
+              "default": true,
+              "title": "Analyze Use Char Ngrams"
+            },
+            "description": "Use character n-grams instead of word tokens."
+          },
+          {
+            "name": "analyze_char_ngram_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Min n for char n-grams.",
+              "default": 3,
+              "title": "Analyze Char Ngram Min"
+            },
+            "description": "Min n for char n-grams."
+          },
+          {
+            "name": "analyze_char_ngram_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "Max n for char n-grams.",
+              "default": 5,
+              "title": "Analyze Char Ngram Max"
+            },
+            "description": "Max n for char n-grams."
+          },
+          {
+            "name": "analyze_tfidf_max_features",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Max TF-IDF features.",
+              "title": "Analyze Tfidf Max Features"
+            },
+            "description": "Max TF-IDF features."
+          },
+          {
+            "name": "analyze_tfidf_min_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Min document frequency.",
+              "default": 1,
+              "title": "Analyze Tfidf Min Df"
+            },
+            "description": "Min document frequency."
+          },
+          {
+            "name": "analyze_tfidf_max_df",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "description": "Maximum fraction of documents in which a term may appear for TF-IDF.",
+              "default": 1.0,
+              "title": "Analyze Tfidf Max Df"
+            },
+            "description": "Maximum fraction of documents in which a term may appear for TF-IDF."
+          },
+          {
+            "name": "cluster_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cluster hits based on analysis vectors.",
+              "default": false,
+              "title": "Cluster Enabled"
+            },
+            "description": "Cluster hits based on analysis vectors."
+          },
+          {
+            "name": "cluster_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Requested number of clusters for KMeans.",
+              "default": 5,
+              "title": "Cluster Count"
+            },
+            "description": "Requested number of clusters for KMeans."
+          },
+          {
+            "name": "cluster_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for clustering.",
+              "default": "hits_documents",
+              "title": "Cluster Source"
+            },
+            "description": "Which analysis branch to use for clustering."
+          },
+          {
+            "name": "cluster_label_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hits_documents",
+                "index_documents"
+              ],
+              "type": "string",
+              "description": "Which analysis branch to use for cluster labels.",
+              "default": "hits_documents",
+              "title": "Cluster Label Source"
+            },
+            "description": "Which analysis branch to use for cluster labels."
+          },
+          {
+            "name": "cluster_use_svd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Apply SVD before clustering.",
+              "default": true,
+              "title": "Cluster Use Svd"
+            },
+            "description": "Apply SVD before clustering."
+          },
+          {
+            "name": "cluster_svd_components",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Number of SVD components.",
+              "default": 100,
+              "title": "Cluster Svd Components"
+            },
+            "description": "Number of SVD components."
+          },
+          {
+            "name": "cluster_label_top_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of terms used for cluster labels.",
+              "default": 3,
+              "title": "Cluster Label Top Terms"
+            },
+            "description": "Number of terms used for cluster labels."
+          },
+          {
+            "name": "cluster_projection_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "umap",
+                "tsne",
+                "pca"
+              ],
+              "type": "string",
+              "description": "Which projection method for projection.",
+              "default": "umap",
+              "title": "Cluster Projection Method"
+            },
+            "description": "Which projection method for projection."
+          },
+          {
+            "name": "projection_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cluster_matrix",
+                "meta_onehot",
+                "neighbors"
+              ],
+              "type": "string",
+              "description": "Projection source: cluster_matrix, meta_onehot, or neighbors.",
+              "default": "cluster_matrix",
+              "title": "Projection Source"
+            },
+            "description": "Projection source: cluster_matrix, meta_onehot, or neighbors."
+          },
+          {
+            "name": "projection_neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor mode used when projection_source='neighbors'.",
+              "default": "knn_vector",
+              "title": "Projection Neighbors Mode"
+            },
+            "description": "Neighbor mode used when projection_source='neighbors'."
+          },
+          {
+            "name": "projection_distance_fill_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.0,
+              "description": "Fallback distance for missing neighbor pairs in projection distance matrices.",
+              "default": 1.0,
+              "title": "Projection Distance Fill Value"
+            },
+            "description": "Fallback distance for missing neighbor pairs in projection distance matrices."
+          },
+          {
+            "name": "projection_distance_symmetrize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Symmetrize projection distance matrix.",
+              "default": true,
+              "title": "Projection Distance Symmetrize"
+            },
+            "description": "Symmetrize projection distance matrix."
+          },
+          {
+            "name": "neighbors_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Compute neighbors for each hit.",
+              "default": false,
+              "title": "Neighbors Enabled"
+            },
+            "description": "Compute neighbors for each hit."
+          },
+          {
+            "name": "neighbors_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "knn_vector",
+                "os_knn",
+                "mlt",
+                "page_parent",
+                "meta_onehot",
+                "hybrid"
+              ],
+              "type": "string",
+              "description": "Neighbor computation mode.",
+              "default": "knn_vector",
+              "title": "Neighbors Mode"
+            },
+            "description": "Neighbor computation mode."
+          },
+          {
+            "name": "neighbors_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Number of neighbors per hit.",
+              "default": 10,
+              "title": "Neighbors K"
+            },
+            "description": "Number of neighbors per hit."
+          },
+          {
+            "name": "neighbors_metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cosine",
+                "euclidean"
+              ],
+              "type": "string",
+              "description": "Distance metric for knn_vector mode.",
+              "default": "cosine",
+              "title": "Neighbors Metric"
+            },
+            "description": "Distance metric for knn_vector mode."
+          },
+          {
+            "name": "neighbors_row_id_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id.",
+              "title": "Neighbors Row Id Field"
+            },
+            "description": "Field path used as external id for MLT/os_knn mode. Defaults to _id."
+          },
+          {
+            "name": "neighbors_mlt_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for MLT mode.",
+              "title": "Neighbors Mlt Index"
+            },
+            "description": "OpenSearch index used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fields used for MLT mode.",
+              "title": "Neighbors Mlt Fields"
+            },
+            "description": "Fields used for MLT mode."
+          },
+          {
+            "name": "neighbors_mlt_min_term_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_term_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Term Freq"
+            },
+            "description": "MLT min_term_freq."
+          },
+          {
+            "name": "neighbors_mlt_min_doc_freq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "MLT min_doc_freq.",
+              "default": 1,
+              "title": "Neighbors Mlt Min Doc Freq"
+            },
+            "description": "MLT min_doc_freq."
+          },
+          {
+            "name": "neighbors_mlt_max_query_terms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "MLT max_query_terms.",
+              "default": 25,
+              "title": "Neighbors Mlt Max Query Terms"
+            },
+            "description": "MLT max_query_terms."
+          },
+          {
+            "name": "neighbors_mlt_minimum_should_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "MLT minimum_should_match.",
+              "default": "30%",
+              "title": "Neighbors Mlt Minimum Should Match"
+            },
+            "description": "MLT minimum_should_match."
+          },
+          {
+            "name": "neighbors_os_knn_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "OpenSearch index used for os_knn mode.",
+              "title": "Neighbors Os Knn Index"
+            },
+            "description": "OpenSearch index used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_vector_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "OpenSearch knn_vector field used for os_knn mode.",
+              "default": "vector",
+              "title": "Neighbors Os Knn Vector Field"
+            },
+            "description": "OpenSearch knn_vector field used for os_knn mode."
+          },
+          {
+            "name": "neighbors_os_knn_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k.",
+              "title": "Neighbors Os Knn K"
+            },
+            "description": "k parameter for OpenSearch kNN query. Falls back to neighbors_k."
+          },
+          {
+            "name": "neighbors_os_knn_ef_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional ef_search for OpenSearch kNN mode.",
+              "title": "Neighbors Os Knn Ef Search"
+            },
+            "description": "Optional ef_search for OpenSearch kNN mode."
+          },
+          {
+            "name": "neighbors_parent_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Parent field used for page_parent mode.",
+              "default": "meta.parent",
+              "title": "Neighbors Parent Field"
+            },
+            "description": "Parent field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_page_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Page field used for page_parent mode.",
+              "default": "page",
+              "title": "Neighbors Page Field"
+            },
+            "description": "Page field used for page_parent mode."
+          },
+          {
+            "name": "neighbors_meta_onehot_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Meta key used for meta_onehot mode. Empty means meta key in _source.",
+              "default": "meta",
+              "title": "Neighbors Meta Onehot Key"
+            },
+            "description": "Meta key used for meta_onehot mode. Empty means meta key in _source."
+          },
+          {
+            "name": "neighbors_meta_onehot_fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Meta fields used for meta_onehot mode. Empty means all meta fields.",
+              "title": "Neighbors Meta Onehot Fields"
+            },
+            "description": "Meta fields used for meta_onehot mode. Empty means all meta fields."
+          },
+          {
+            "name": "neighbors_hybrid_modes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Neighbor modes combined when neighbors_mode='hybrid'.",
+              "title": "Neighbors Hybrid Modes"
+            },
+            "description": "Neighbor modes combined when neighbors_mode='hybrid'."
+          },
+          {
+            "name": "neighbors_hybrid_weights_json",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}",
+              "title": "Neighbors Hybrid Weights Json"
+            },
+            "description": "JSON object with per-mode weights, e.g. {\"knn_vector\": 1.0, \"mlt\": 1.0}"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -5438,10 +9994,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z",
+              "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z",
               "title": "Ingest To"
             },
-            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-09-09T08:59:57Z"
+            "description": "Upper bound for ingest_ts (inclusive), ISO-8601. Example: 2026-12-16T15:34:54Z"
           }
         ],
         "responses": {
@@ -5715,6 +10271,59 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugin/fts/proxy/search/{index}/_validate/query": {
+      "post": {
+        "tags": [
+          "Plugin",
+          "Fts",
+          "Open Endpoint",
+          "Proxy"
+        ],
+        "summary": "Validate Search Query",
+        "operationId": "validate_search_query_plugin_fts_proxy_search__index___validate_query_post",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Index"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_validate_search_query_plugin_fts_proxy_search__index___validate_query_post"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -6655,23 +11264,32 @@
         "type": "object",
         "title": "Body_ingest_route_plugin_fts_pipeline_post"
       },
-      "Body_ollama_proxy_plugin_fts_proxy_ollama_post": {
+      "Body_llm_view_plugin_fts_llm_view_post": {
         "properties": {
-          "user_input": {
+          "framework": {
             "type": "string",
-            "title": "User Input"
+            "enum": [
+              "chat",
+              "langextract"
+            ],
+            "title": "Framework"
           },
-          "llm_kwargs": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Llm Kwargs"
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
         "required": [
-          "user_input"
+          "framework",
+          "task",
+          "text"
         ],
-        "title": "Body_ollama_proxy_plugin_fts_proxy_ollama_post"
+        "title": "Body_llm_view_plugin_fts_llm_view_post"
       },
       "Body_save_view_plugin_fts_save_view__os_doc_id__post": {
         "properties": {
@@ -6685,6 +11303,20 @@
           "text"
         ],
         "title": "Body_save_view_plugin_fts_save_view__os_doc_id__post"
+      },
+      "Body_validate_search_query_plugin_fts_proxy_search__index___validate_query_post": {
+        "properties": {
+          "query": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Query"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "Body_validate_search_query_plugin_fts_proxy_search__index___validate_query_post"
       },
       "CleanRequest": {
         "properties": {
