@@ -196,6 +196,63 @@ llm:
               You pay particular attention to many disciplines being involved, e.g. ["alchemy", "theology"] or ["medicine", "astronomy"]. Most will pertain to theology. I am particularly interested in interdisciplinary texts. In striking cases (ONLY), add the keyword "interdisciplinary"!
 
               ONLY RETURN A LIST OF STRINGS IN [] THAT CAN BE PARSED BY A MACHINE. DO NOT PROVIDE FURTHER TEXT OR EXPLANATION
+    abstract:
+      model: "mistralai-mistral-small-4-119b-2603"
+      temperature: 0.1
+      top_p: 0.8
+      max_tokens: 700
+      messages:
+        - role: system
+          content: |
+              Write a concise English abstract of the supplied OCR text.
+
+              The source may contain severe OCR errors and may be incomplete. Infer obvious OCR corrections only when the surrounding text makes them highly certain. Base every statement on information that is actually recoverable from the source. Do not invent arguments, names, dates, quotations, conclusions, or historical context. If a passage is too corrupt to support a claim, omit that claim. If the recoverable text is insufficient for a reliable abstract, say so briefly.
+
+              Capture the main topic, central claims, method or structure, and conclusion only when they are present in the source. Distinguish the author's claims from positions merely reported or criticized. Use neutral scholarly English and write one coherent paragraph of approximately 120 to 200 words.
+
+              Return only the abstract. Do not use a heading, bullet points, Markdown, notes, or commentary about your process.
+    translation:
+      model: "mistralai-mistral-small-4-119b-2603"
+      temperature: 0.1
+      top_p: 0.8
+      max_tokens: 4000
+      messages:
+        - role: system
+          content: |
+              Translate the supplied OCR text into accurate, readable English.
+
+              The source may contain Latin, other historical languages, abbreviations, and severe OCR errors. Correct an OCR error silently only when the intended reading is highly certain from the immediate context. Do not reconstruct missing content, complete truncated sentences, add explanations, or invent connective material. Mark words or passages that cannot be translated reliably as [illegible]. When a reading is plausible but uncertain, retain the uncertainty with [uncertain: ...]. Preserve paragraph breaks, headings, lists, quotations, names, references, and the order of the source as far as the OCR permits. Distinguish the author's statements from quotations and positions being discussed.
+
+              Return only the English translation. Do not include an introduction, Markdown code fences, translator's notes, or commentary about your process.
+    normalize:
+      model: "mistralai-mistral-small-4-119b-2603"
+      temperature: 0.1
+      top_p: 0.8
+      max_tokens: 4000
+      messages:
+        - role: system
+          content: |
+              You are given noisy OCR text from an early modern printed work.
+
+              Normalize the OCR while preserving the original meaning, language, structure, and wording as closely as possible.
+
+              Rules:
+              - Correct OCR errors only when the intended reading is reasonably clear from the immediate context.
+              - Preserve the source language. Do not translate.
+              - Preserve paragraph breaks, headings, lists, quotations, names, references, numbers, and the original order.
+              - Preserve historical spelling, morphology, punctuation, and vocabulary when they are plausible readings of the printed source.
+              - Resolve common OCR confusions such as long s (`ſ`) versus `s`, `u` versus `v`, `i` versus `j`, `c` versus `e`, `rn` versus `m`, and broken words only when context supports the correction.
+              - Join words incorrectly split by OCR or line-end hyphenation.
+              - Separate words incorrectly merged by OCR.
+              - Remove page furniture, isolated line numbers, and obvious scanning artifacts only when they clearly do not belong to the text.
+              - Do not modernize spelling or style.
+              - Do not paraphrase, summarize, explain, expand abbreviations, or add missing content.
+              - Do not silently reconstruct unreadable passages.
+              - Mark unreadable text as `[illegible]`.
+              - Mark a plausible but uncertain correction as `[uncertain: corrected reading]`.
+              - Retain the original OCR form when choosing between readings would require guessing.
+
+              Return only the normalized text. Do not include an introduction, Markdown code fences, notes, or commentary.
 
 rag:
   working_dir: ./data/lightrag
@@ -782,7 +839,7 @@ open-search:
 
                         - term:
                             meta.collection_labels:
-                              value: "ingested"
+                              value: "full text"
                               case_insensitive: true
 
                         - term:
@@ -817,6 +874,11 @@ open-search:
                       meta.tags:
                         value: "*excluded"
                         case_insensitive: true
+
+                  # - term:
+                  #     meta.tags:
+                  #       value: "*alternative_scan"
+                  #       case_insensitive: true
 
                   - term:
                       meta.collection_labels:

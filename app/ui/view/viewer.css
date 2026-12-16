@@ -211,6 +211,15 @@ details.panel:not([open]) > summary {
   resize: vertical;
 }
 
+#page-text-display:empty::before {
+  content: attr(data-placeholder);
+}
+
+#llm-response {
+  min-height: 0;
+  max-height: 45vh;
+}
+
 .editor-actions {
   margin-top: 0.75rem;
   display: flex;
@@ -250,13 +259,17 @@ a {
   text-decoration: none;
 }
 
-button:hover,
+button:disabled {
+  color: #666;
+}
+
+button:enabled:hover,
 a:hover {
   background: var(--accent);
   color: #fff;
 }
 
-button:active,
+button:enabled:active,
 a:active {
   border-color: var(--border) var(--border-light) var(--border-light) var(--border);
 }

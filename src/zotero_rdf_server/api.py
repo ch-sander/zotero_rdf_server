@@ -1330,6 +1330,22 @@ async def get_csv(
 
 ###LOGS###
 
+@router.get("/debug/threads")
+async def thread_status():
+    import threading
+    import anyio.to_thread
+    limiter = anyio.to_thread.current_default_thread_limiter()
+    stats = limiter.statistics()
+
+    return {
+        "pid": os.getpid(),
+        "python_threads": threading.active_count(),
+        "pool_max": stats.total_tokens,
+        "pool_busy": stats.borrowed_tokens,
+        "pool_free": stats.total_tokens - stats.borrowed_tokens,
+        "tasks_waiting": stats.tasks_waiting
+    }
+
 @router.get("/logs", response_class=HTMLResponse, tags=["Admin"])
 def logs_page():
     try:

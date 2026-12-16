@@ -32,6 +32,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnEl = document.getElementById("rerun-ocr-btn");
   const textarea = document.getElementById("page-text");
   const display = document.getElementById("page-text-display");
+  const taskSelect = document.getElementById("llm-task");
+  const runTaskBtn = document.getElementById("run-llm-btn");
+  const llmResponse = document.getElementById("llm-response");
+  const copyTextBtn = document.getElementById("copy-text-btn");
+  const copyLlmBtn = document.getElementById("copy-llm-btn");
+
+  function pageText() {
+    return textarea?.value ?? display?.textContent ?? "";
+  }
+
+  function updateTextActions() {
+    const hasText = Boolean(pageText().trim());
+    if (copyTextBtn) copyTextBtn.disabled = !hasText;
+    if (runTaskBtn) runTaskBtn.disabled = !hasText || taskSelect.disabled;
+  }
+
+  textarea?.addEventListener("input", updateTextActions);
+  updateTextActions();
 
   if (frameworkEl && currentFramework) {
     frameworkEl.value = currentFramework;
@@ -125,6 +143,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  async function fetchResult(url, options) {
+    const response = await fetch(url, options);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      const detail = typeof error?.detail === "string" ? error.detail : `Request failed (HTTP ${response.status}).`;
+      throw new Error(detail);
+    }
+    try {
+      return await response.json();
+    } catch {
+      throw new Error("Server returned a non-JSON response.");
+    }
+  }
+
   async function rerunOcr() {
     if (!ocrUrl || !btnEl || !statusEl) return;
 
@@ -135,40 +167,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       const url = `${ocrUrl}?framework=${encodeURIComponent(framework)}`;
-      const response = await fetch(url, {
+      const data = await fetchResult(url, {
         method: "GET",
         headers: {
           Accept: "application/json",
         },
       });
 
-      if (!response.ok) {
-        let detail = "OCR failed";
-        try {
-          const err = await response.json();
-          if (err && err.detail) detail = err.detail;
-        } catch (_) {}
-        throw new Error(detail);
-      }
-
-      const raw = await response.text();
-
-      let data;
-      try {
-        data = JSON.parse(raw);
-      } catch (err) {
-        console.error("RAW RESPONSE:", raw);
-        throw new Error("Server returned non-JSON response");
-      }
-
       const newText = data.text || "";
 
       if (editable && textarea) {
         textarea.value = newText;
       } else if (display) {
-        display.textContent = newText || "[no text on this page]";
+        display.textContent = newText;
       }
-
+      updateTextActions();
       statusEl.textContent = "OCR loaded, not saved yet!";
     } catch (err) {
       statusEl.textContent = err?.message || "OCR failed";
@@ -180,4 +193,95 @@ document.addEventListener("DOMContentLoaded", () => {
   if (btnEl) {
     btnEl.addEventListener("click", rerunOcr);
   }
+
+  runTaskBtn?.addEventListener("click", async () => {
+    const option = taskSelect.selectedOptions[0];
+    const status = document.getElementById("llm-status");
+    const output = document.getElementById("llm-output");
+    taskSelect.disabled = true;
+    updateTextActions();
+    status.textContent = "Running task…";
+    output.hidden = true;
+    llmResponse.value = "";
+    copyLlmBtn.disabled = true;
+
+    try {
+      const { result } = await fetchResult(config.llmUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ framework: option.dataset.framework, task: option.value, text: pageText() }),
+      });
+      llmResponse.value = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+      document.getElementById("llm-response-label").textContent = `LLM response · ${option.text}`;
+      output.hidden = !llmResponse.value;
+      copyLlmBtn.disabled = output.hidden;
+      status.textContent = output.hidden ? "The task returned an empty response." : "Task complete.";
+    } catch (err) {
+      status.textContent = err.message || "LLM task failed.";
+    } finally {
+      taskSelect.disabled = false;
+      updateTextActions();
+    }
+  });
+
+  async function copyText(element) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(element.value ?? element.textContent);
+        return;
+      } catch {
+        // Fall back to copying the selection.
+      }
+    }
+    if (element.select) {
+      element.focus();
+      element.select();
+    } else {
+      window.getSelection().selectAllChildren(element);
+    }
+    if (!document.execCommand("copy")) {
+      throw new Error("Text selected. Press Ctrl+C or ⌘C to copy.");
+    }
+  }
+
+  async function pageImagePng() {
+    const source = new Image();
+    source.src = imageUrl;
+    await source.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = source.naturalWidth;
+    canvas.height = source.naturalHeight;
+    canvas.getContext("2d").drawImage(source, 0, 0);
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error("Could not copy the page image."));
+      }, "image/png");
+    });
+  }
+
+  function copyImage() {
+    if (!navigator.clipboard?.write || !window.ClipboardItem) {
+      throw new Error("Copying images requires clipboard support and HTTPS or localhost.");
+    }
+    // Keep the clipboard write in the click gesture while the full image decodes.
+    return navigator.clipboard.write([new ClipboardItem({ "image/png": pageImagePng() })]);
+  }
+
+  function onCopy(button, copy) {
+    button?.addEventListener("click", async () => {
+      const status = document.getElementById("copy-status");
+      status.textContent = "Copying…";
+      try {
+        await copy();
+        status.textContent = "Copied.";
+      } catch (err) {
+        status.textContent = err.message || "Could not copy to the clipboard.";
+      }
+    });
+  }
+
+  onCopy(copyTextBtn, () => copyText(textarea || display));
+  onCopy(copyLlmBtn, () => copyText(llmResponse));
+  onCopy(document.getElementById("copy-image-btn"), copyImage);
 });

@@ -17,6 +17,22 @@ def get_llm_config(config_path: Path | str | None = None) -> dict[str, Any]:
     cfg_path = resolve_config_path(config_path)
     cfg = load_dict_like(cfg_path, label="LLM Config", verbose=False)
     return cfg.get("llm") or cfg
+
+
+def get_llm_tasks() -> list[tuple[str, str]]:
+    """Return selectable (framework, task) pairs from the active FTS config."""
+    config = get_llm_config()
+    if not isinstance(config, dict):
+        return []
+    tasks = []
+    for framework, section in (("chat", "chats"), ("langextract", "langextract")):
+        presets = config.get(section)
+        if isinstance(presets, dict):
+            tasks.extend(
+                (framework, name) for name, preset in presets.items()
+                if isinstance(name, str) and isinstance(preset, dict) and preset.get("enabled", True)
+            )
+    return tasks
     
 class LLMResponseError(Exception):
     def __init__(self, status_code: int, error: str):
@@ -39,7 +55,7 @@ def make_llm_client(config: dict):
     logger.debug("LLM provider: %s", provider)
 
     if provider == "openai":
-        ensure_import("openai==1.50.0", requirements=None)
+        ensure_import("openai==3.60.0", requirements=None)
         from openai import OpenAI
 
         host = client_cfg.pop("host", None)

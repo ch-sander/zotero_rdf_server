@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request, Query, Form, HTTPException, APIRouter, Body, Depends, status
 from fastapi.responses import StreamingResponse, FileResponse, Response, JSONResponse, PlainTextResponse, HTMLResponse, RedirectResponse
+from starlette.routing import NoMatchFound
 from typing import Literal, Any, Dict, Iterator, List, Optional, Union, Tuple
 from pathlib import Path
 import json, io, html, os
@@ -2679,6 +2680,31 @@ def edit_page(request: Request, os_doc_id: str):
     return build_view_response(request, os_doc_id, editable=True)
 
 @router.post(
+    "/llm-view",
+    name="llm-view",
+    summary="Run a configured LLM task on the current viewer text",
+    tags=["Viewer"],
+)
+def run_viewer_llm_task(
+    framework: Literal["chat", "langextract"] = Body(...),
+    task: str = Body(...),
+    text: str = Body(...),
+):
+    from .analysis.llm import get_llm_tasks, llm
+
+    if not text.strip():
+        raise HTTPException(422, "Page text is empty.")
+    if (framework, task) not in get_llm_tasks():
+        raise HTTPException(422, "Unknown or disabled LLM task.")
+
+    try:
+        result = llm(user_input=text, llm_kwargs={"framework": framework, "task": task})
+    except Exception as exc:
+        logger.exception("Viewer LLM task %s (%s) failed", task, framework)
+        raise HTTPException(502, "Could not run the LLM task. See the server log for details.") from exc
+    return {"result": result}
+
+@router.post(
     "/save-view/{os_doc_id:path}",
     summary="Save OCR text",
     name = "save-view",
@@ -2699,7 +2725,7 @@ def save_page(request: Request, os_doc_id: str, text: str = Form(...)):
         raise HTTPException(status_code=500, detail="Could not save text")
 
     redirect_url = str(
-        router.url_for("edit-view", os_doc_id=original_os_doc_id)
+        request.url_for("edit-view", os_doc_id=original_os_doc_id)
     )
 
     return RedirectResponse(
@@ -2778,7 +2804,7 @@ def build_view_response(
     def url_for_path(name: str, **params) -> str:
         try:
             return str(request.url_for(name, **params).path)
-        except:
+        except NoMatchFound:
             return ""
 
     raw_os_doc_id = (original_os_doc_id or "").strip()
@@ -2788,15 +2814,14 @@ def build_view_response(
     if not raw_os_doc_id:
         view_root_url = url_for_path("view-root")
         view_base_url = url_for_path("view", os_doc_id="__ID__").removesuffix("/__ID__")
-        edit_base_url = url_for_path("edit-view", os_doc_id="__ID__").removesuffix("/__ID__")
-        ocr_base_url = url_for_path("ocr-view", os_doc_id="__ID__").removesuffix("/__ID__")
 
         html = render_page(
             os_doc_id="",
             page="",
             pages=[],
             image_url=None,
-            text="[no text selected]",
+            text="",
+            text_placeholder="[no text selected]",
             prev_page=None,
             next_page=None,
             discover_url=None,
@@ -2859,28 +2884,22 @@ def build_view_response(
         raise HTTPException(status_code=404, detail=f"Image {img_path} and text {txt_path} not found")
 
     image_url = None
-    from urllib.parse import quote
-
-    if img_path.exists():
-        from .viewer import image_root
-
+    if img_path.is_file():
         image_rel_path = quote(f"{doc_key}/{page}.{IMAGE_EXT}", safe="/")
-        image_url = request.app.url_path_for("image-files", path=f"/{image_rel_path}")
-        logger.debug(f"img_path: {img_path}")
-        logger.debug(f"image_root: {image_root}")
-        logger.debug(f"image_rel_path: {image_rel_path}")
-        logger.debug(f"image_url: {image_url}")
+        image_url = url_for_path("image-files", path=image_rel_path)
+        if not image_url:
+            image_url = url_for_path("image", os_doc_id=f"{doc_key}:{page}")
 
     current_os_doc_id = f"{doc_id_only}:{int(page)}" # TODO trailing zeros...
 
+    text = ""
+    text_placeholder = "[no text on this page]"
     if txt_path.exists():
         try:
             text = txt_path.read_text(encoding="utf-8", errors="replace")
         except Exception as exc:
             logger.warning(f"Could not read text file {txt_path}: {exc}")
-            text = "[error reading text]"
-    else:
-        text = None
+            text_placeholder = "[error reading text]"
 
     if not text:
         try:
@@ -2894,11 +2913,11 @@ def build_view_response(
                 id=current_os_doc_id,
             )
 
-            text = result["_source"].get("text", "[no text in index]")
+            text = result["_source"].get("text") or ""
+            text_placeholder = "[no text in index]"
 
         except Exception as exc:
             logger.warning(f"Could not load text from OpenSearch for {current_os_doc_id}: {exc}")
-            text = "[no text on this page]"
 
     prev_page = None
     next_page = None
@@ -2923,6 +2942,7 @@ def build_view_response(
         pages=pages,
         image_url=image_url,
         text=text,
+        text_placeholder=text_placeholder,
         prev_page=prev_page,
         next_page=next_page,
         discover_url=discover_doc_url(current_os_doc_id),
@@ -2931,6 +2951,7 @@ def build_view_response(
         page_url_base=view_base_url,
         edit_url=edit_url if not editable else None,
         ocr_url=ocr_url,
+        llm_url=url_for_path("llm-view"),
         current_framework="kraken",
         root_path=root_path,
     )

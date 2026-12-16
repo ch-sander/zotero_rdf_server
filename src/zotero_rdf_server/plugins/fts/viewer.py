@@ -6,6 +6,7 @@ import os
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import Mount
 from zotero_rdf_server.config import STATIC_UI_PREFIX
 from .helpers import plugin_logger, resolve_config_path, safe_doc_id
 from zotero_rdf_server.main import app
@@ -45,7 +46,7 @@ DASHBOARD_URL = cfg.get("dashboard_url") or None
 #              } 
 # BASE_URL = str(cfg.get("base_url", "/plugin/fts")).rstrip("/")
 # BASE_URL = f"{ROOT_PATH}/{BASE_URL.lstrip(str(ROOT_PATH))}"
-STATIC_URL = str(cfg.get("static_url", f"{STATIC_UI_PREFIX}/view")).rstrip("/") 
+STATIC_URL = str(cfg.get("static_url", f"{(STATIC_UI_PREFIX or '').rstrip('/')}/view")).rstrip("/")
 ATLAS_URL = str(cfg.get("atlas_url", "/ui/atlas")).rstrip("/")
 MODE = os.getenv("FTS_MOUNT_MODE") or cfg.get("mode", "dynamic")
 OSD_CONFIG = cfg.get("OpenSeadragon") or {}
@@ -84,15 +85,22 @@ def ensure_static_mount(
             logger.debug("Mount already registered: %s", mount_path)
             return
 
-    app.mount(
+    mount = Mount(
         mount_path,
-        StaticFiles(
+        app=StaticFiles(
             directory=str(directory),
             check_dir=False,
             html=html,
         ),
         name=name,
     )
+    # A UI mounted at "/" would otherwise handle requests for the viewer files.
+    for index, route in enumerate(app.routes):
+        if isinstance(route, Mount) and not route.path:
+            app.routes.insert(index, mount)
+            break
+    else:
+        app.routes.append(mount)
 
     logger.info(
         "Mounted static path %s -> %s",
@@ -235,28 +243,21 @@ def render_page(
     edit_url: str | None = None,
     ocr_url: str | None = None,
     current_framework: str = "kraken",
-    root_path: str = ""
+    root_path: str = "",
+    llm_url: str | None = None,
+    text_placeholder: str = "[no text on this page]",
 ) -> str:
     import json
-    from html import escape
 
-    raw_text = text or ""
-    has_real_text = bool(raw_text and raw_text != "[no text on this page]")
-
-    editor_text = raw_text if has_real_text else ""
-    display_text = raw_text if has_real_text else "[no text on this page]"
-
-    
     safe_os_doc_id = escape(os_doc_id)
     safe_page = escape(page.lstrip("0") or "0")
-    safe_editor_text = escape(editor_text)
-    safe_display_text = escape(display_text)
+    safe_text = escape(text or "")
+    safe_placeholder = escape(text_placeholder)
     safe_save_url = escape(save_url or "")
-    safe_page_url_base = escape((page_url_base).rstrip("/"))
+    safe_page_url_base = escape((page_url_base or "").rstrip("/"))
     safe_edit_url = escape(edit_url or "")
     safe_discover_url = escape(discover_url or "")
-    safe_static_url = f"{root_path}/{STATIC_URL.lstrip('/')}" if STATIC_URL and root_path else STATIC_URL
-    safe_image_url = f"{root_path}/{image_url.lstrip('/')}" if image_url and root_path else image_url
+    safe_static_url = f"{root_path.rstrip('/')}/{STATIC_URL.lstrip('/')}" if STATIC_URL and root_path else STATIC_URL
 
     options = []
     for p in pages:
@@ -318,25 +319,42 @@ def render_page(
         </div>
         """
 
+    llm_controls_html = ""
+    if llm_url:
+        from .analysis.llm import get_llm_tasks
+
+        labels = {"chat": "Chat", "langextract": "LangExtract"}
+        task_options_html = "\n".join(
+            f'<option value="{escape(task)}" data-framework="{framework}">'
+            f'{escape(task)} ({labels[framework]})</option>'
+            for framework, task in get_llm_tasks()
+        )
+        if task_options_html:
+            llm_controls_html = f"""
+            <div class="ocr-tools">
+              <label for="llm-task">LLM task</label>
+              <select id="llm-task">{task_options_html}</select>
+              <button type="button" id="run-llm-btn" disabled>Run task</button>
+              <span id="llm-status" class="ocr-status" role="status"></span>
+            </div>
+            <div id="llm-output" hidden>
+              <label for="llm-response" id="llm-response-label">LLM response</label>
+              <textarea id="llm-response" rows="7" readonly></textarea>
+            </div>
+            """
+
     if editable and save_url:
         text_html = f"""
-        <div class="text-content">
-          {ocr_controls_html}
           <form method="post" action="{safe_save_url}" class="text-form">
-            <textarea id="page-text" name="text" class="editor">{safe_editor_text}</textarea>
+            <textarea id="page-text" name="text" class="editor" placeholder="{safe_placeholder}">
+{safe_text}</textarea>
             <div class="editor-actions">
               <button type="submit">Save</button>
             </div>
           </form>
-        </div>
         """
     else:
-        text_html = f"""
-        <div class="text-content">
-          {ocr_controls_html}
-          <div id="page-text-display" class="text">{safe_display_text}</div>
-        </div>
-        """
+        text_html = f'<div id="page-text-display" class="text" data-placeholder="{safe_placeholder}">{safe_text}</div>'
 
     if image_url:
         viewer_html = '<div id="osd"></div>'
@@ -353,8 +371,9 @@ def render_page(
 
     viewer_config = {
         "editable": editable,
-        "imageUrl": safe_image_url or "",
+        "imageUrl": image_url or "",
         "ocrUrl": ocr_url or "",
+        "llmUrl": llm_url or "",
         "currentFramework": current_framework,
         "osdConfig": osd_config,
         "pageUrlBase": safe_page_url_base,
@@ -363,7 +382,7 @@ def render_page(
         "docPrefix": doc_prefix,
     }
     
-    viewer_config_json = (json.dumps(viewer_config))
+    viewer_config_json = json.dumps(viewer_config).replace("<", "\\u003c")
     safe_osd_script_src = escape(osd_script_src)
 
     viewer_open_attr = " open" if image_url else ""
@@ -402,9 +421,11 @@ def render_page(
             {"<label for='page-select'>Page</label>" if pages else ""}
             {"<select id='page-select'>" + options_html + "</select>" if pages else ""}
             {nav_html}
-
-
             {discover_html}
+            {'<button type="button" id="copy-image-btn">Copy image</button>' if image_url else ''}
+            {'<button type="button" id="copy-text-btn" disabled>Copy text</button>' if os_doc_id else ''}
+            {'<button type="button" id="copy-llm-btn" disabled>Copy LLM response</button>' if llm_controls_html else ''}
+            <span id="copy-status" class="ocr-status" role="status"></span>
           </nav>
         </header>
 
@@ -416,7 +437,11 @@ def render_page(
 
           <details class="panel text-panel" open>
             <summary>Text</summary>
-            {text_html}
+            <div class="text-content">
+              {ocr_controls_html}
+              {llm_controls_html}
+              {text_html}
+            </div>
           </details>
         </div>
       </div>
