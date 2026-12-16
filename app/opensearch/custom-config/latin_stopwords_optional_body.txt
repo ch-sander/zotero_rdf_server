@@ -1,0 +1,69 @@
+# Optional scholastic body-text boilerplate
+# Append this list only for body-text fields, not for titles or metadata.
+
+# document structure
+tractatus
+cap
+caput
+capvt
+lib
+liber
+art
+articulus
+sectio
+quaestio
+qvaestio
+quaest
+qvaest
+conclusio
+conclvsio
+summa
+svmma
+punctum
+pvnctvm
+punct
+locus
+locvs
+textus
+textvs
+dubium
+dvbivm
+
+# disputation and argument labels
+disputatio
+disput
+dissert
+responsio
+resp
+refp
+respondeo
+refpondeo
+respondetur
+refpondetur
+obiectio
+objectio
+objicies
+objic
+obj
+prob
+petes
+praet
+
+# ordinal section markers
+secundo
+secundò
+secvndo
+secvndvm
+quarto
+qvarto
+primvm
+
+# common rhetorical forms; review against phrase-search requirements
+constat
+conftat
+constabit
+conftabit
+ostenditur
+oftenditur
+ostendimus
+oftendimus

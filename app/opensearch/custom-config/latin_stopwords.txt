@@ -1,4 +1,7 @@
-# minimal latin function words
+# Conservative Latin stopwords for OCR full text
+# UTF-8, one token per line
+
+# conjunctions, particles, prepositions, and common adverbs
 et
 in
 ad
@@ -22,11 +25,8 @@ igitur
 ita
 sic
 sicut
-ficut
 tum
 se
-fi
-no
 qua
 quam
 quo
@@ -34,44 +34,57 @@ ergo
 quia
 etiam
 utrum
-vtrum
-illius
-
-# pronouns
-hic
-haec
-hoc
-ille
-illa
-illud
-ipsum
-ipse
-ipsa
-ipsum
-idem
-idemque
-alius
-alia
-aliud
-quis
-quid
-qui
-quae
-quod
-cui
-cuius
-quibus
-quorum
-quarum
-quam
-ejus
 an
-qvod
-is
-ea
-id
-
-# common words
+non
+nec
+neque
+pro
+contra
+inter
+apud
+propter
+secundum
+seu
+sive
+siue
+quando
+num
+licet
+quum
+dum
+donec
+quoad
+etsi
+tametsi
+quamvis
+quanuis
+quamquam
+quanquam
+hinc
+inde
+unde
+deinde
+denique
+ceterum
+tandem
+quapropter
+propterea
+quare
+quocirca
+alioquin
+porro
+immo
+fere
+forte
+simul
+statim
+subinde
+subindeque
+rursum
+rursus
+scilicet
+videlicet
+nempe
 quidem
 vero
 uero
@@ -81,11 +94,6 @@ ideo
 ideoque
 quoniam
 quoniamque
-quapropter
-propterea
-ergo
-igitur
-itaque
 praeterea
 tunc
 nunc
@@ -96,85 +104,258 @@ iam
 ibid
 ibidem
 adhuc
-
-# weak verbs (very common)
-est
-sunt
-erat
-erant
-erit
-fuit
-fuerunt
-esse
-fuisse
-fit
-fiunt
-
-si
-sit
-sint
-nisi
-at
 ubi
 certe
 satis
 item
-potest
-his
 quoque
 quippe
 sane
-nos
 adeo
-
-# additional function words
-si
-nisi
-nec
 solum
 modo
-unum
 nihil
 omnino
-primum
+# primum
+# primo
 quemadmodum
 huiusmodi
 eiusmodi
 etc
+supra
+infra
+ante
+post
+postea
+circa
+que
 
-# additional forms of esse
+# personal, demonstrative, relative, and indefinite pronouns
+# ego
+# tu
+nos
+vos
+me
+te
+mihi
+tibi
+sibi
+nobis
+vobis
+mei
+tui
+sui
+hic
+haec
+hoc
+huius
+huic
+hunc
+hanc
+hi
+hae
+hos
+has
+horum
+harum
+ille
+illa
+illud
+illius
+illi
+illum
+illam
+illo
+illos
+illas
+illorum
+illarum
+iste
+ista
+istud
+istius
+isti
+istum
+istam
+isto
+istos
+istas
+istorum
+istarum
+ipse
+ipsa
+ipsum
+ipsius
+ipsi
+ipso
+ipsam
+ipsos
+ipsas
+ipsorum
+ipsarum
+idem
+eadem
+idemque
+eiusdem
+eidem
+eundem
+eandem
+eodem
+eosdem
+easdem
+eorundem
+earundem
+is
+ea
+id
+eius
+ei
+eum
+eam
+eo
+eos
+eas
+eorum
+earum
+iis
+eis
+quis
+quid
+qui
+quae
+quod
+cui
+cuius
+quem
+quibus
+quorum
+quarum
+alius
+alia
+aliud
+alter
+altera
+alterum
+quisque
+quidque
+quaeque
+quodque
+cuique
+cuiusque
+quemque
+quamque
+quibusque
+quorumque
+quarumque
+aliquis
+aliquid
+aliquod
+aliqua
+alicui
+aliquem
+aliquo
+aliquibus
+# omnis
+# omne
+# omnes
+# omnia
+# omnium
+# omni
+# omnem
+# omnibus
+# nemo
+# nullus
+# nulla
+# nullum
+# nullius
+# nulli
+neminem
+unum
+
+# common auxiliary and reporting verb forms
 sum
 es
+est
 sumus
 estis
+sunt
+eram
+eras
+erat
+eramus
+eratis
+erant
+ero
+eris
+erit
+erimus
+eritis
+erunt
 sim
 sis
 sit
 simus
 sitis
 sint
+fui
+fuisti
+fuit
+fuimus
+fuistis
+fuerunt
+esse
+fuisse
+fore
+fit
+fiunt
+esset
+essent
+fuerit
+fuerint
+possum
+potes
+potest
+possumus
+potestis
+possunt
+posse
+possit
+possint
+habet
+habent
+habere
+dicit
+dicunt
+dicitur
+dicuntur
+ait
+aiunt
+inquit
 
-# additional pronoun forms
-his
-huius
-eius
-eum
-eam
-eos
-eas
-eo
-iis
-eis
-nos
-vos
+# conditional forms
+si
+nisi
 
-# historical u/v spellings
+# historical u/v and j/i spellings not handled by the index analyzer
 vt
 vti
 vbi
 vnde
+vtrum
+qvi
+qvae
+qvod
+qvis
+qvid
+qvo
+qvam
+qvem
+qvibus
+qvorum
+qvarum
+ejus
 
-# long-s OCR variants
+# frequent long-s OCR confusions and abbreviated spellings
 eft
 funt
 fed
@@ -182,6 +363,47 @@ effe
 efle
 quafi
 fiue
+five
 fcilicet
 fibi
 rurfum
+rurfus
+fic
+fine
+fecundum
+poteft
+fubinde
+fubindeque
+cuiufque
+eiufdem
+eiufdemque
+feorfim
+atq
+
+# observed grave-accent and combining-mark forms
+# These become redundant if asciifolding runs before the stop filter.
+à
+cùm
+quàm
+quòd
+verò
+ità
+undè
+utrùm
+ergò
+licèt
+suprà
+cu̓m
+nõ
+
+# opaque OCR abbreviation tokens; remove rather than expand without context
+q̄
+qͣ
+qd̓
+ar̄
+dr̄
+qm̄
+tn̄
+vn̄
+vr̄
+ꝫ
