@@ -245,14 +245,13 @@ llm:
               - Join words incorrectly split by OCR or line-end hyphenation.
               - Separate words incorrectly merged by OCR.
               - Remove page furniture, isolated line numbers, and obvious scanning artifacts only when they clearly do not belong to the text.
-              - Do not modernize spelling or style.
               - Do not paraphrase, summarize, explain, expand abbreviations, or add missing content.
               - Do not silently reconstruct unreadable passages.
               - Mark unreadable text as `[illegible]`.
               - Mark a plausible but uncertain correction as `[uncertain: corrected reading]`.
               - Retain the original OCR form when choosing between readings would require guessing.
 
-              Return only the normalized text. Do not include an introduction, Markdown code fences, notes, or commentary.
+              Return only the normalized text so that it would fit a scholarly quotation in a footnote. Do not include an introduction, Markdown code fences, notes, or commentary.
 
 rag:
   working_dir: ./data/lightrag
@@ -458,11 +457,14 @@ open-search:
               ocr_search_extra_map:
                 type: mapping
                 mappings:
-                  - "æ=>ae"
-                  - "œ=>oe"
                   - "v=>u"
+                  - "V=>U"
                   - "j=>i"
-                  - "ae=>e"                  
+                  - "J=>I"
+                  - "ae=>e"
+                  - "Ae=>E"
+                  - "AE=>E"
+                  - "aE=>e"                 
               ocr_latin_abbreviations:
                 type: pattern_replace
                 pattern: "(?:u\\u0303|ũ)(?!\\p{L})"
@@ -526,6 +528,7 @@ open-search:
                   - ocr_dehyphenate_linebreak_not
                   - ocr_newlines_to_space
                   - ocr_latin_abbreviations
+                  - ocr_search_extra_map
                   - ocr_punctuation_soften
                 tokenizer: standard
                 filter:
@@ -539,7 +542,9 @@ open-search:
                 char_filter:
                   - ocr_common_map
                   - ocr_dehyphenate_linebreak
+                  - ocr_dehyphenate_linebreak_not
                   - ocr_newlines_to_space
+                  - ocr_latin_abbreviations
                   - ocr_search_extra_map
                   - ocr_punctuation_soften
                 tokenizer: standard
@@ -550,7 +555,7 @@ open-search:
                   - latin_stop_file
                   - latin_synonyms
                   - latin_synonyms_file
-
+              
               latin_ocr_shingles:
                 type: custom
                 char_filter:
