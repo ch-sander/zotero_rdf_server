@@ -1,5 +1,7 @@
 # Conservative Latin stopwords for OCR full text
 # UTF-8, one token per line
+# Assumes v -> u and j -> i before stop filtering. Keep ae distinct.
+# Commented tokens are retained for review and possible reactivation.
 
 # conjunctions, particles, prepositions, and common adverbs
 et
@@ -7,6 +9,7 @@ in
 ad
 de
 ut
+uti
 per
 cum
 sub
@@ -18,7 +21,7 @@ atque
 aut
 autem
 sed
-vel
+# vel
 uel
 nam
 enim
@@ -34,30 +37,31 @@ quo
 ergo
 quia
 etiam
-utrum
-an
-non
-nec
-neque
+# utrum
+# an
+# non
+# nec
+# neque
 pro
-contra
+# contra
 inter
 apud
 propter
 secundum
 seu
-sive
+# sive
 siue
 quando
 num
-licet
+# licet
 quum
 dum
 donec
 quoad
 etsi
 tametsi
-quamvis
+# quamvis
+quamuis
 quanuis
 quamquam
 quanquam
@@ -84,13 +88,13 @@ subindeque
 rursum
 rursus
 scilicet
-videlicet
+# videlicet
 uidelicet
 nempe
 quidem
-vero
+# vero
 uero
-uel
+# uel
 tamen
 ideo
 ideoque
@@ -116,7 +120,7 @@ sane
 adeo
 solum
 modo
-nihil
+# nihil
 omnino
 # primum
 # primo
@@ -136,7 +140,7 @@ que
 # ego
 # tu
 nos
-vos
+# vos
 uos
 me
 te
@@ -144,7 +148,7 @@ mihi
 tibi
 sibi
 nobis
-vobis
+# vobis
 uobis
 mei
 tui
@@ -273,7 +277,7 @@ aliquibus
 # nullum
 # nullius
 # nulli
-neminem
+# neminem
 unum
 
 # common auxiliary and reporting verb forms
@@ -318,12 +322,12 @@ fuerit
 fuerint
 possum
 potes
-potest
+# potest
 possumus
 potestis
-possunt
-posse
-possit
+# possunt
+# posse
+# possit
 possint
 habet
 habent
@@ -337,45 +341,45 @@ aiunt
 inquit
 
 # conditional forms
-si
-nisi
+# si
+# nisi
 
 # historical u/v and j/i spellings not handled by the index analyzer
-vt
-vti
-vbi
-vnde
-vtrum
-qvi
-qvae
-qvod
-qvis
-qvid
-qvo
-qvam
-qvem
-qvibus
-qvorum
-qvarum
-ejus
+# vt
+# vti
+# vbi
+# vnde
+# vtrum
+# qvi
+# qvae
+# qvod
+# qvis
+# qvid
+# qvo
+# qvam
+# qvem
+# qvibus
+# qvorum
+# qvarum
+# ejus
 
-ut
-uti
-ubi
-unde
-utrum
-qui
-quae
-quod
-quis
-quid
-quo
-quam
-quem
-quibus
-quorum
-quarum
-eius
+# ut
+# uti
+# ubi
+# unde
+# utrum
+# qui
+# quae
+# quod
+# quis
+# quid
+# quo
+# quam
+# quem
+# quibus
+# quorum
+# quarum
+# eius
 
 # frequent long-s OCR confusions and abbreviated spellings
 eft
@@ -385,7 +389,7 @@ effe
 efle
 quafi
 fiue
-five
+# five
 fcilicet
 fibi
 rurfum
@@ -393,7 +397,7 @@ rurfus
 fic
 fine
 fecundum
-poteft
+# poteft
 fubinde
 fubindeque
 cuiufque
@@ -404,16 +408,18 @@ atq
 
 # observed grave-accent and combining-mark forms
 # These become redundant if asciifolding runs before the stop filter.
+# Verify combining marks with _analyze before disabling these forms.
 à
 cùm
 quàm
 quòd
-verò
+# verò
+uerò
 ità
 undè
-utrùm
+# utrùm
 ergò
-licèt
+# licèt
 suprà
 cu̓m
 nõ
@@ -426,6 +432,8 @@ ar̄
 dr̄
 qm̄
 tn̄
-vn̄
-vr̄
+# vn̄
+un̄
+# vr̄
+ur̄
 ꝫ
