@@ -19,6 +19,7 @@ aut
 autem
 sed
 vel
+uel
 nam
 enim
 igitur
@@ -84,6 +85,7 @@ rursum
 rursus
 scilicet
 videlicet
+uidelicet
 nempe
 quidem
 vero
@@ -135,6 +137,7 @@ que
 # tu
 nos
 vos
+uos
 me
 te
 mihi
@@ -142,6 +145,7 @@ tibi
 sibi
 nobis
 vobis
+uobis
 mei
 tui
 sui
@@ -354,6 +358,24 @@ qvibus
 qvorum
 qvarum
 ejus
+
+ut
+uti
+ubi
+unde
+utrum
+qui
+quae
+quod
+quis
+quid
+quo
+quam
+quem
+quibus
+quorum
+quarum
+eius
 
 # frequent long-s OCR confusions and abbreviated spellings
 eft

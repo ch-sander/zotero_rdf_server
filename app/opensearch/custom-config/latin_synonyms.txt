@@ -1,73 +1,49 @@
 # variants
 ecclesia, eclesia
 christus, xpistus
-spiritus sanctus, spiritus-sanctus
 
 # theological concepts
 deus, dominus
-dominus, dns
 spiritus sanctus, spiritus
 # gratia, misericordia
 # peccatum, culpa
 fides, credere
-salus, salvatio
+salus, saluatio
 redemptio, redemptor
 
 # abbreviations
-dominus, dom., dns
-christus, xps
-christus, chr
-spiritus, sp.
-
-# common OCR confusions
-u, v
-i, j
-rn, m
-cl, d
+dominus, dom, dns
+christus, xps, chr
+spiritus, sp
 
 # orthographic variants
-iustitia, justitia
-iudicium, judicium
-iudaeus, judaeus
-iesus, jesus
-ioannes, johannes
-hierusalem, jerusalem
+ioannes, iohannes
+hierusalem, ierusalem
 caelum, coelum
 coena, cena
 saeculum, seculum
 foedus, fedus
 poena, pena
 
-# u/v and i/j related search variants
-vbi, ubi
-vnus, unus
-veritas, ueritas
-vita, uita
-iustus, justus
-iudex, judex
-
 # common manuscript / theological abbreviations
 deus, ds
-christus, xps, christus
 iesus christus, ihesus christus, iesus xps
-spiritus sanctus, sp. sanctus, spiritus-sanctus
-beata maria virgo, bmv
+spiritus sanctus, sp sanctus
+beata maria uirgo, bmu
 
 # theological concepts and close equivalents
 # caritas, dilectio
 # gratia, misericordia
 # peccatum, culpa
-# redemptio, salvatio
+# redemptio, saluatio
 # fides, credulitas
 # ecclesia, congregatio
 
 # frequent spelling damage
-ecclesia, eclesia
 christianus, cristianus
 scriptura, scripturra
 apostolus, apostulus
 aristoteles, ariftoteles
-evangelium, euangelium
 propheta, prophetae
 
 # common Latin / vernacular bridges
@@ -76,5 +52,5 @@ dominus, lord
 gratia, grace
 peccatum, sin
 fides, faith
-caritas, charity, love
+caritas, charity, loue
 sanguis, blood
